@@ -91,6 +91,14 @@ class PainelEndpointsTest {
                 presenca("4", "102", DIA + " 07:40:00", "22"))));
     }
 
+    /** Nos testes o CORE aponta para uma porta fechada: o card do front recebe o erro no formato do contrato. */
+    @Test
+    void situacaoDoCoreForaDoArViraFonteIndisponivel() throws Exception {
+        mvc.perform(get("/api/v1/sistema/core").with(perfil("MONITOR")))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.erro.codigo").value("fonte_indisponivel"));
+    }
+
     @Test
     void gestaoVeTodasAsJornadasDoDiaComOTotalPorEstado() throws Exception {
         mvc.perform(get("/api/v1/jornadas").param("data", DIA).with(perfil("GESTAO")))

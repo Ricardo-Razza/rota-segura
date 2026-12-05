@@ -14,6 +14,7 @@ import br.com.rotasegura.shared.integration.core.recurso.AlunoCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.EscolaCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.LeitorCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.PosicaoCoreDto;
+import br.com.rotasegura.shared.integration.core.recurso.SituacaoCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.VeiculoCoreDto;
 import br.com.rotasegura.veiculos.integration.DadosVeiculoDto;
 import br.com.rotasegura.veiculos.integration.VeiculosDoCore;
@@ -100,6 +101,8 @@ class ContratoCoreTest {
         raizes.put(LeitorCoreDto.class, SCHEMAS + "LeitorResource");
         raizes.put(EscolaCoreDto.class, SCHEMAS + "EscolaResource");
         raizes.put(PosicaoCoreDto.class, "#" + POSICAO + "/properties/data");
+        raizes.put(SituacaoCoreDto.class, "#/paths/~1v1~1situacao/get/responses/200/content/application~1json/schema"
+                + "/properties/data");
         raizes.put(PaginaCore.Meta.class, "#/paths/~1v1~1alunos/get/responses/200/content/application~1json/schema"
                 + "/properties/meta");
 

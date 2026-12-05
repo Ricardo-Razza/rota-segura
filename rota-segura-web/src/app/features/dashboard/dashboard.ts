@@ -29,6 +29,7 @@ import {
 import { MapaVeiculos } from '../veiculos/mapa-veiculos';
 import { aplicarPosicoes, JANELA_POSICOES_MS } from '../veiculos/veiculos.logica';
 import { ChartCard } from '../../shared/ui/chart-card';
+import { SituacaoCore } from '../sistema/situacao-core';
 import { Coluna, DataTable } from '../../shared/ui/data-table';
 import { barrasPorEscola, barrasPorEtapa, linhasMatriculas } from './dashboard.graficos';
 
@@ -42,7 +43,7 @@ interface LinhaAnoEscolar {
 /** Dashboard de gestão. Indicadores sensíveis só para GESTAO/SECRETARIA (regra 6), sempre agregados. */
 @Component({
   selector: 'rs-dashboard',
-  imports: [ChartCard, Grafico, DataTable, MapaVeiculos, Anel, Icone, RouterLink],
+  imports: [ChartCard, Grafico, DataTable, MapaVeiculos, Anel, Icone, RouterLink, SituacaoCore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rs-pagina">
@@ -279,6 +280,8 @@ interface LinhaAnoEscolar {
             }
           </ul>
         </rs-chart-card>
+
+        <rs-situacao-core />
       </div>
 
       @if (podeVerSensiveis()) {
