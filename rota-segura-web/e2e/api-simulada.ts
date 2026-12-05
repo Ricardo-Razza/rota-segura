@@ -449,6 +449,9 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
       };
       return json(estado.alerta);
     }
+    if (caminho === '/sistema/recursos') {
+      return json({ presenca: true });
+    }
     if (caminho === '/sistema/core') {
       return json({
         sistema: 'Rota Segura CORE',

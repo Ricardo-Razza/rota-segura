@@ -127,6 +127,11 @@ export class PainelApi {
   }
 
   /** Situação da API v1 do CORE, lida pelo BFF. Erro fica no card (sem toast). */
+  /** O que o painel consegue mostrar agora (presença disponível ou ainda não). */
+  recursos(): Observable<{ presenca: boolean }> {
+    return this.http.get<{ presenca: boolean }>(`${API}/sistema/recursos`, LEITURA);
+  }
+
   situacaoCore(): Observable<SituacaoDoCore> {
     return this.http.get<SituacaoDoCore>(`${API}/sistema/core`, LEITURA);
   }

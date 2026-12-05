@@ -46,7 +46,7 @@ public class RepasseAoCore {
     public ResponseEntity<byte[]> repassar(Jwt jwt, HttpMethod metodo, String caminho, String consulta, MediaType tipo,
                                            byte[] corpo) {
         if (!PonteDePerfisCore.ehDoCore(jwt)) {
-            throw new AcessoNegadoException("Os cadastros exigem entrar com o login do CORE.", "login_core_necessario");
+            throw new AcessoNegadoException("Sua sessão expirou para os cadastros. Saia e entre de novo.", "login_core_necessario");
         }
         if (!METODOS.contains(metodo) || !aceito(caminho) || (consulta != null && !CONSULTA.matcher(consulta).matches())) {
             throw new RecursoNaoEncontradoException("Rota de cadastro inexistente.", "nao_encontrado");

@@ -465,7 +465,7 @@ const nulo = (v: string | undefined) => (v === undefined || v.trim() === '' ? nu
             />
             Autorizado a retirar o aluno
           </label>
-          <p class="rs-nota">Com CPF, o CORE reaproveita a pessoa já cadastrada na rede.</p>
+          <p class="rs-nota">Com CPF, o sistema reaproveita a pessoa já cadastrada na rede.</p>
         }
       }
       @if (erro(); as e) {

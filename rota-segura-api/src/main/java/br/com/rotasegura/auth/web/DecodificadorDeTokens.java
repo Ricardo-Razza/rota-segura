@@ -75,7 +75,7 @@ public class DecodificadorDeTokens implements JwtDecoder {
     }
 
     private static OAuth2TokenValidator<Jwt> comPerfilConhecido() {
-        OAuth2Error erro = new OAuth2Error("invalid_token", "Perfil do CORE sem acesso ao painel de gestão.", null);
+        OAuth2Error erro = new OAuth2Error("invalid_token", "Perfil sem acesso ao painel de gestão.", null);
         return jwt -> PonteDePerfisCore.perfil(jwt).isPresent()
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(erro);

@@ -160,7 +160,7 @@ export function pendencia(r: Rascunho, perfis: PerfilCore[]): string | null {
       <rs-chart-card
         titulo="Perfis e o que cada um pode"
         [estado]="perfis.estado()"
-        mensagemVazio="O CORE não devolveu perfis."
+        mensagemVazio="Nenhum perfil disponível."
         (tentarDeNovo)="perfis.recarregar()"
       >
         <ul class="rs-lista">

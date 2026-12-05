@@ -35,7 +35,7 @@ public class EscopoService {
         if (PonteDePerfisCore.ehDoCore(jwt)) {
             // Token do CORE: perfil pela ponte e escolas do token. O CORE não liga usuário a veículo.
             Perfil perfil = PonteDePerfisCore.perfil(jwt)
-                    .orElseThrow(() -> new AcessoNegadoException("Seu perfil no CORE não dá acesso ao painel."));
+                    .orElseThrow(() -> new AcessoNegadoException("Seu perfil não dá acesso ao painel."));
             return new Escopo(Long.valueOf(jwt.getSubject()), perfil, ids(jwt, PonteDePerfisCore.CLAIM_ESCOLAS),
                     Set.of(), true);
         }

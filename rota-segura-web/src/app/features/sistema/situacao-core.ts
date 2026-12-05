@@ -14,18 +14,15 @@ import { ChartCard } from '../../shared/ui/chart-card';
   template: `
     <rs-chart-card
       class="baixo"
-      titulo="Conexão com o CORE"
+      titulo="Conexão com o servidor da rede"
       [estado]="situacao.estado()"
       [atualizadoEm]="situacao.atualizadoEm()"
-      mensagemVazio="O CORE respondeu sem informar a situação."
-      mensagemErro="O CORE não respondeu. Os dados que vêm dele podem estar indisponíveis."
+      mensagemVazio="O servidor da rede respondeu sem informar a situação."
+      mensagemErro="O servidor da rede não respondeu. Alguns dados podem ficar indisponíveis por alguns minutos."
       (tentarDeNovo)="situacao.recarregar()"
     >
       @if (situacao.dados(); as s) {
         <ul class="rs-lista">
-          <li>
-            <span class="cresce">Sistema</span><strong>{{ s.sistema }}</strong>
-          </li>
           <li>
             <span class="cresce">Ambiente</span><strong>{{ s.ambiente || '—' }}</strong>
           </li>
@@ -33,7 +30,7 @@ import { ChartCard } from '../../shared/ui/chart-card';
             <span class="cresce">Versão</span><code>{{ s.versao || '—' }}</code>
           </li>
           <li>
-            <span class="cresce">Hora no CORE</span><span>{{ hora(s.dataHora) }}</span>
+            <span class="cresce">Hora no servidor</span><span>{{ hora(s.dataHora) }}</span>
           </li>
         </ul>
       }

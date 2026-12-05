@@ -49,7 +49,8 @@ describe('card de conexão com o CORE', () => {
   it('mostra sistema, ambiente e versão do CORE', async () => {
     await responder(situacao());
 
-    expect(texto()).toContain('Rota Segura CORE');
+    // O nome técnico do servidor não aparece para o usuário.
+    expect(texto()).not.toContain('CORE');
     expect(texto()).toContain('homologacao');
     expect(texto()).toContain('2026.12.04-ficticio');
     expect(texto()).not.toContain('Dados desatualizados');
@@ -59,13 +60,13 @@ describe('card de conexão com o CORE', () => {
     await responder(situacao({ desatualizado: true }));
 
     expect(texto()).toContain('Dados desatualizados');
-    expect(texto()).toContain('Rota Segura CORE');
+    expect(texto()).toContain('2026.12.04-ficticio');
   });
 
   it('fica vazio quando o CORE responde sem a situação', async () => {
     await responder(situacao({ sistema: null }));
 
-    expect(texto()).toContain('O CORE respondeu sem informar a situação.');
+    expect(texto()).toContain('O servidor da rede respondeu sem informar a situação.');
   });
 
   it('com o CORE fora do ar mostra o erro e tenta de novo', async () => {
@@ -77,11 +78,11 @@ describe('card de conexão com o CORE', () => {
       );
     await fixture.whenStable();
 
-    expect(el().querySelector('[role="alert"]')?.textContent).toContain('O CORE não respondeu');
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain('O servidor da rede não respondeu');
     el().querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     await fixture.whenStable();
 
     await responder(situacao());
-    expect(texto()).toContain('Rota Segura CORE');
+    expect(texto()).toContain('2026.12.04-ficticio');
   });
 });

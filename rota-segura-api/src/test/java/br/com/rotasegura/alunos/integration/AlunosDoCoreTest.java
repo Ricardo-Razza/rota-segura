@@ -61,6 +61,7 @@ class AlunosDoCoreTest {
             assertThat(m.escolaTurmaTurmaDescricao()).isEqualTo("5º ano");
             assertThat(m.escolaTurmaAnoLetivo()).isEqualTo("2026");
             assertThat(m.escolaTurmaEscolaNome()).isEqualTo("Escola Fictícia Sol");
+            assertThat(m.escolaTurmaEscolaId()).isEqualTo("3");
             assertThat(m.escolaTurmaTurnoDescricao()).isEqualTo("Matutino");
         });
         assertThat(resultado.valor().itens().get(1).matriculas()).isEmpty();
@@ -105,6 +106,6 @@ class AlunosDoCoreTest {
     void naoHaSincronizacaoComOCore() {
         assertThatThrownBy(() -> alunos.sincronizar())
                 .isInstanceOf(RequisicaoInvalidaException.class)
-                .hasMessageContaining("CORE já é a fonte");
+                .hasMessageContaining("não é preciso sincronizar");
     }
 }
