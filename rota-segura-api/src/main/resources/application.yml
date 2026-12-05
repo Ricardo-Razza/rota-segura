@@ -38,6 +38,16 @@ rota-segura:
     parametro-pagina: page
     # Presença: as páginas antigas (já completas) só são relidas por inteiro neste intervalo.
     revalidacao-completa: ${ROTA_API_REVALIDACAO_COMPLETA:30m}
+  # API v1 do CORE (fonte oficial). Ver CLAUDE.md, seção 3.
+  core:
+    # Raiz da API, terminando em /api/v1 (ex.: https://core-hml.kntsys.com.br/api/v1).
+    base-url: ${ROTA_CORE_BASE_URL:http://core-nao-configurado.invalid/api/v1}
+    # Etapa 1: token de serviço (JWT do CORE, sem "Bearer"). Sai na Etapa 2 (login pelo CORE).
+    token-servico: ${ROTA_CORE_TOKEN:}
+    connect-timeout: 2s
+    read-timeout: 5s
+    max-paginas: ${ROTA_CORE_MAX_PAGINAS:200}
+    por-pagina: ${ROTA_CORE_POR_PAGINA:100}
   cache:
     cadastros-ttl: 10m
     tempo-real-ttl: 30s

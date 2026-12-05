@@ -8,6 +8,8 @@ spring:
 rota-segura:
   api-externa:
     base-url: http://localhost:1
+  core:
+    base-url: http://localhost:1/api/v1
   alertas:
     # Nos testes o ciclo de 30 s só roda quando o teste chama executar().
     avaliacao-habilitada: false
