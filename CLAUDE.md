@@ -3,6 +3,11 @@
 Painel de gestão escolar que acompanha a **jornada do aluno** no transporte escolar por reconhecimento facial.
 Este arquivo é a especificação do projeto. Leia inteiro antes de qualquer tarefa e siga as regras abaixo em todas as sessões.
 
+> **Direção atual (desde 2026-12-05): migração para a API v1 do CORE.**
+> O painel já está pronto sobre a API da PoC. Agora ele passa a falar com a **API v1 do CORE** (Laravel, time do Renan), com o **login do CORE**, e será publicado em `gestao.rotasegurabr.com.br`.
+> Estratégia: manter as telas Angular e trocar só a camada de dados (`integration`) e a autenticação, **uma feature por vez**. Enquanto o CORE não tiver o endpoint de uma tela, ela continua lendo a PoC — o sistema nunca fica quebrado.
+> Roteiro e ordem do trabalho: quadro Trello `https://trello.com/b/2wRokD4a` (etapas 0 a 8). Plano completo: `Rota Segura · Gestão — Plano de alinhamento com o CORE.pdf`.
+
 ---
 
 ## 1. Domínio
@@ -23,16 +28,68 @@ Quebras da sequência geram divergências e alertas:
 | `VEICULO_DIFERENTE_DO_CADASTRO` | Embarcou em veículo diferente do esperado (se o cadastro informar) | Atenção |
 | `EMBARQUE_DUPLICADO` | Dois embarques no mesmo dia | Atenção |
 
-Foco desta fase: **painel de gestão referente ao aluno**. Motoristas e responsáveis entram só como contexto.
+No CORE, valores de domínio chegam em **minúsculo** (`atraso`, `sabado_letivo`). Mapeie para os enums internos num único lugar da camada `integration`; nunca compare string solta.
+
+Foco: **painel de gestão referente ao aluno**. Motoristas e responsáveis entram só como contexto.
 
 ---
 
-## 2. Fonte de dados — API externa (somente GET nesta fase)
+## 2. Arquitetura: Spring como BFF enxuto (decisão de 2026-12-05)
 
-A documentação da API tem outras rotas, mas **nesta fase o sistema usa apenas as rotas GET abaixo**.
-Nenhuma escrita na API externa. O que o painel precisa gravar (usuários, alertas tratados, auditoria, preferências) fica no banco próprio do backend.
+Decidido com o Renan: **opção A**. O backend Spring continua existindo, mas como **BFF enxuto** entre o Angular e o CORE.
 
-Contrato completo (Swagger/OpenAPI): `<URL_DO_SWAGGER>` — **gere os DTOs a partir dele e não invente campos**. Se faltar um campo necessário, pare e pergunte.
+```
+Angular  ──►  Spring (BFF)  ──►  API v1 do CORE   (fonte oficial)
+                          └──►  API da PoC        (só durante a transição, só GET)
+```
+
+**O BFF faz:**
+- consome a API v1 do CORE e **modela o que o Angular recebe** (DTOs próprios por tela, agregações, junções) — o front não chama o CORE direto;
+- valida o JWT do CORE pelo **JWKS** e **repassa o mesmo token** ao CORE em cada chamada (o CORE confere a permissão de novo e responde 403);
+- cache (Caffeine), resiliência (Resilience4j), SSE e exportações (CSV/PDF).
+
+**O BFF não faz mais (sai na migração):**
+- login, usuários, perfis e escopo próprios → vêm do CORE (`/v1/auth/*`, `/v1/me`, `/v1/usuarios`, `/v1/perfis`);
+- regras que são do CORE (cálculo oficial de frequência, cadastros) — **não duplicar regra do CORE no Spring**;
+- acesso direto ao banco do CORE — **proibido**, só pela API.
+
+**Recursos extras do painel se mantêm no BFF (decisão de 2026-12-05):** alertas com tratamento, relatórios agendados por e-mail, trajeto e replay do GPS, paradas aprendidas, modo operação (TV), motor da jornada, análises, busca global e auditoria. Continuam no Spring com o **banco próprio (MySQL)**; na migração só trocam a fonte das entradas (PoC → CORE). Ids de usuário gravados passam a ser os do CORE quando o login migrar. Onde o CORE já oferece o mesmo dado (`/v1/veiculos/{id}/percurso`, `/paradas`, `/v1/rastreamento/cercas`), comparar antes de manter cálculo próprio.
+
+**Ambientes:** `rotasegura.razzadev.io` é o ambiente de desenvolvimento e testes do Ricardo (domínio dele); o definitivo será `gestao.rotasegurabr.com.br` (Etapa 8). Domínios e URLs sempre por variável de ambiente, nada fixo no código.
+
+### Fonte por feature (transição)
+
+Cada feature tem um adaptador da PoC e/ou do CORE na camada `integration`, escolhido por configuração (`application.yml`). Ao ligar uma feature no CORE, a tela não muda; quando todas estiverem no CORE, os adaptadores da PoC são removidos (Etapa 8).
+
+---
+
+## 3. API v1 do CORE (fonte oficial)
+
+- **OpenAPI:** `docs/core-openapi.json` (cópia versionada; atualizar com `node ferramentas/atualizar-openapi-core.mjs`, ver `docs/README.md`). **Gere os records a partir dele e não invente campos.** Se faltar um campo, pare e pergunte.
+- **Homologação:** `https://core-hml.kntsys.com.br/api` (interface do OpenAPI em `/docs/api`, situação pública em `GET /api/v1/situacao`). **Produção:** `https://api.rotasegurabr.com.br` (a confirmar). Base URL sempre por variável de ambiente.
+- Base `/api/v1`. Mudança incompatível vira `/api/v2`.
+- Listas: `?page=&per_page=` → `{"data":[...],"meta":{...}}`.
+- **Erro sempre** `{"erro":{"codigo","mensagem","campos"}}` com 401, 403, 404, 409, 422, 429. O BFF lê esse formato e responde ao Angular **no mesmo formato**.
+- Datas ISO 8601 com fuso. Campos em português, snake_case.
+- Foto sempre por link temporário (`foto_url`); nunca base64.
+- Sem mock no CORE: um endpoint existe quando aparece na homologação. Nos testes do BFF, usar WireMock com stubs derivados do OpenAPI.
+
+### Autenticação
+
+- Login de gestão: `POST /v1/auth/entrar` (e-mail e senha) → JWT de acesso **RS256, 15 min**. Refresh em cookie HttpOnly (cliente navegador) e **rotativo**: `POST /v1/auth/renovar` devolve token e refresh novos; refresh reutilizado encerra a sessão inteira. Saída: `POST /v1/auth/sair` e `/sair-de-todos`.
+- Chave pública: `GET https://core-hml.kntsys.com.br/.well-known/jwks.json` (`kid: core-1`). Claims: `iss` (URL do CORE), `aud` (hoje `core`, `transporte`), `sub`, `sid`, `tipo`, `perfis`, `permissoes`, `rede_id`, `escolas`.
+- `GET /v1/me` devolve usuário, rede, perfis (`codigo`, `escopo`, `escola`), escolas e **permissões** (strings como `alunos.ver`, `alunos.dados_sensiveis`, `frequencia.ajustar`, `leitores.gerenciar`, `usuarios.gerenciar`, `transporte.ver`, `operacao.ver`). **Menu e rotas do Angular saem das permissões**; o servidor decide de novo a cada chamada.
+- Perguntas em aberto: o `aud` do painel de gestão (validar qual?); o refresh por cookie atravessa o BFF ou o Angular fala com `/auth/*` do CORE direto (CORS, ROTAS-82)?
+
+### Escritas
+
+A API do CORE aceita escrita (cadastros, matrículas, leitores, usuários). **O BFF pode chamar POST/PATCH/DELETE do CORE** quando o card do Trello pedir, sempre com o token do usuário e tratando 403/409/422.
+
+---
+
+## 4. API da PoC (adaptador de transição — somente GET)
+
+Continua valendo **só para o adaptador da PoC**, até cada feature migrar para o CORE. **Nenhuma escrita na PoC.**
 
 | Recurso | Rotas |
 | --- | --- |
@@ -42,57 +99,21 @@ Contrato completo (Swagger/OpenAPI): `<URL_DO_SWAGGER>` — **gere os DTOs a par
 | Responsáveis | `GET /api/responsaveis` (paginada), `GET /api/responsaveis/{id}` |
 | Veículos | `GET /api/veiculos` (paginada), `GET /api/veiculos/{id}/dados` (última posição do rastreador; só o bloco `localizacao` é lido) |
 
-### Envelope de paginação
-
-```json
-{
-  "data": [ ... ],
-  "meta": { "total": 0, "per_page": 0, "current_page": 0, "last_page": 0 }
-}
-```
-
-### Modelo conhecido — item de `/api/dispositivos_faciais`
-
-Todos os campos chegam como string. Converta ids e coordenadas com segurança, aceitando nulo/vazio.
-
-```json
-{
-  "id": "string",
-  "descricao": "string",
-  "veiculo_id": "string",
-  "mac": "string",
-  "veiculo_prefixo": "string",
-  "veiculo_identificador_rastreador": "string",
-  "tipo_de_uso_dispositivo_id": "string",
-  "tipo_de_uso_dispositivo_descricao": "string",
-  "escola_latitude": "string",
-  "escola_longitude": "string",
-  "escola_id": "string"
-}
-```
-
-- `tipo_de_uso_dispositivo_id` define se o leitor é de **embarque (veículo)** ou de **chegada (escola)**. Mapeie os valores em `application.yml`; nada fixo no código. Tipo desconhecido gera alerta de configuração e o evento é ignorado — nunca classificar por palpite.
-- `veiculo_id` / `veiculo_prefixo` ligam o leitor ao veículo; `escola_id` liga à escola.
-- `escola_latitude`, `escola_longitude` e `veiculo_identificador_rastreador` permitem cerca virtual (ônibus entrou no raio da escola → painel passa a esperar os desembarques).
-- **GPS ao vivo:** o backend consulta `GET /api/veiculos/{id}/dados` a cada 5 s (`rota-segura.rastreamento.intervalo`) e usa só `localizacao` (formato Traccar: `latitude`, `longitude`, `speed` em nós, `course`, `fixTime`, `valid`, `attributes.motion`). O Swagger não descreve essa resposta; os nomes foram conferidos na API real. O bloco `alunos_na_rota` traz nome de aluno e **não é lido**. `GET /api/veiculos/{id}/localizacao` não é usada: devolve erro 401 do rastreador no próprio ERP.
-
-### Perguntas em aberto (pergunte ao usuário quando chegar nelas)
-
-- Quais valores existem em `tipo_de_uso_dispositivo_id` e o que cada um significa?
-- A leitura em `presenca_escolar` aponta para o leitor pelo id do dispositivo ou pelo `mac`?
-- O cadastro do aluno informa o veículo/rota esperado?
-- `obter-notificacoes` envia avisos aos responsáveis ou só lista?
+Detalhes que seguem valendo no adaptador da PoC:
+- Itens de `/api/dispositivos_faciais` chegam com todos os campos como string; converter com segurança, aceitando nulo/vazio.
+- `tipo_de_uso_dispositivo_id` define embarque (veículo) ou chegada (escola); valores mapeados em `application.yml`, nada fixo no código. Tipo desconhecido gera alerta de configuração e o evento é ignorado.
+- GPS: `GET /api/veiculos/{id}/dados` a cada 5 s, só o bloco `localizacao` (formato Traccar). O bloco `alunos_na_rota` **não é lido**. `GET /api/veiculos/{id}/localizacao` não é usada.
 
 ---
 
-## 3. Stack
+## 5. Stack
 
-**Backend** — `rota-segura-api/`
-- Java 21, Spring Boot 3.x, Maven
-- PostgreSQL (ou MySQL), Flyway
-- Spring Security + JWT (acesso 15 min, refresh rotativo em cookie httpOnly/Secure/SameSite=Strict)
+**Backend (BFF)** — `rota-segura-api/`
+- Java 21, Spring Boot 3.5, Maven
+- MySQL 8.4 + Flyway (banco próprio dos recursos extras; ver seção 2)
+- Spring Security como resource server (JWT do CORE via JWKS)
 - RestClient, Resilience4j, Caffeine, springdoc-openapi
-- JUnit 5, Mockito, WireMock, Testcontainers, ArchUnit, JaCoCo
+- JUnit 5, Mockito, WireMock, Testcontainers, ArchUnit, JaCoCo (≥ 80% em `domain` e `application`)
 
 **Frontend** — `rota-segura-web/`
 - Angular 22: standalone components, signals, zoneless, lazy loading por feature
@@ -104,22 +125,24 @@ Todos os campos chegam como string. Converta ids e coordenadas com segurança, a
 
 ---
 
-## 4. Regras inegociáveis
+## 6. Regras inegociáveis
 
-1. **LGPD — dados de menores.** Nunca logar nome, CPF, foto, telefone ou e-mail: logar só IDs. Nunca colocar dado pessoal em URL/query string. Filtro no Logback removendo padrões de CPF, telefone e e-mail.
-2. **Somente dados fictícios** em testes, seeds, exemplos, prints e commits. Nunca copiar dados reais da API para o repositório.
-3. **Nenhuma chave no código** (API, mapa, e-mail, JWT): sempre variável de ambiente. Fornecer `.env.example`.
-4. **Somente GET na API externa** nesta fase.
-5. Fotos nunca em base64 no JSON: backend devolve URL temporária assinada (5 min) de um endpoint autenticado.
-6. Dados sensíveis (gênero, raça, deficiência) só agregados, só para perfis `GESTAO`/`SECRETARIA`, e suprimindo grupos com menos de 5 alunos.
-7. Todo código vem com testes. Não marque uma fase como concluída com testes falhando.
+1. **LGPD — dados de menores.** Nunca logar nome, CPF, foto, telefone ou e-mail: logar só IDs. Nunca colocar dado pessoal em URL/query string. Filtro no Logback removendo padrões de CPF, telefone e e-mail. **Nunca logar o token** do CORE.
+2. **Somente dados fictícios** em testes, seeds, exemplos, prints e commits. Nunca copiar dados reais (da PoC ou do CORE) para o repositório.
+3. **Nenhuma chave no código** (API, mapa, e-mail, tokens): sempre variável de ambiente. Fornecer `.env.example`.
+4. **API da PoC: somente GET.** API do CORE: escrita permitida conforme seção 3. **Nada de acesso direto ao banco do CORE.**
+5. Fotos nunca em base64 no JSON: usar o `foto_url` temporário do CORE (ou, na PoC, URL assinada de 5 min de endpoint autenticado).
+6. Dados sensíveis (gênero, raça, deficiência) só agregados, só para quem tem a permissão `alunos.dados_sensiveis`, e suprimindo grupos com menos de 5 alunos.
+7. Todo código vem com testes. Não marque card como concluído com testes falhando ou CI vermelho.
 8. Arquitetura por feature, camadas `integration` → `domain` → `application` → `web`. `web` nunca acessa `integration` direto (validar com ArchUnit). Records para DTOs.
-9. Responda e comente em português. Nomes de código podem ser em português (domínio) seguindo o padrão já usado.
-10. Antes de cada fase: apresente um plano curto e espere aprovação. Ao fim: liste o que foi feito, como rodar e como testar.
+9. Não duplicar no BFF regra que é do CORE. Se a tela precisa de um dado que o CORE não dá, pergunte antes de calcular no Spring.
+10. Responda e comente em português. Nomes de código podem ser em português (domínio) seguindo o padrão já usado.
+11. **Fluxo de git:** trabalho na branch `migracao/core-v1` (ou branches dela), **uma PR por card do Trello**, nada vai para o `main` sem CI verde. Commits e PRs **sem** linha de atribuição ao Claude.
+12. Antes de cada card: apresente um plano curto e espere aprovação. Ao fim: liste o que foi feito, como rodar e como testar.
 
 ---
 
-## 5. Identidade visual
+## 7. Identidade visual
 
 Manter o padrão das telas atuais do sistema:
 - Fonte da verdade: **Sistema de Cores Rota Segura (Design System v0.1)**, aplicado em `rota-segura-web/src/styles.css`. Componentes usam sempre o token, nunca o hex literal.
@@ -127,12 +150,12 @@ Manter o padrão das telas atuais do sistema:
 - Tema escuro padrão: fundo `#07111F`, superfície `#0F1C30`, elevada `#142440`, borda `#1F2F48`, texto `#EEF2F8` / secundário `#AEBAC9`; marca `#6FC285`. Tema claro alternável: fundo `#F4F6F8`, superfície `#FFFFFF`, borda `#E2E7ED`, texto `#0F1D33` / secundário `#4A5668`.
 - Semânticas (claro / escuro): sucesso `#2F8A44`/`#6FC285`, info `#1D54A8`/`#7FA6EC`, atenção `#D8AA00`/`#FFDB47`, crítico `#CF2E2E`/`#FF6B6B`. Texto em âmbar no tema claro usa `--atencao-texto` `#7A5F00` (AA).
 - Tipografia: Plus Jakarta Sans (interface) e JetBrains Mono (valores técnicos). Logo: `rota-segura-web/public/logo.svg` (só o símbolo), acompanhado do nome "Rota" em azul e "Segura" em verde.
-- Menu lateral recolhível com grupos **OPERACIONAL** (Dashboard, Presença, Jornada, Veículos, Alertas) e **GESTÃO** (Alunos, Relatórios); rodapé com usuário, perfil, troca de tema e sair.
+- Menu lateral recolhível com grupos **OPERACIONAL** (Dashboard, Presença, Jornada, Veículos, Alertas) e **GESTÃO** (Alunos, Relatórios); rodapé com usuário, perfil, troca de tema e sair. Com o CORE, cada item aparece conforme as permissões do `/v1/me`.
 - Filtros globais no topo (ano letivo, escola, ano escolar, turma) guardados num store e refletidos na URL.
 - Todo card trata quatro estados: **carregando, vazio, erro (com "tentar de novo") e desatualizado**.
 - Acessibilidade AA, navegação por teclado, i18n pt-BR.
 
-### Problemas da versão atual que NÃO podem se repetir
+### Problemas que NÃO podem voltar
 
 | Tela | Problema | Correção |
 | --- | --- | --- |
@@ -150,121 +173,29 @@ Manter o padrão das telas atuais do sistema:
 
 ---
 
-## 6. Plano por fases
+## 8. Plano de trabalho
 
-Execute **uma fase por vez**, na ordem. Ao terminar cada uma: testes passando, resumo do que foi feito, e espere o "ok" para seguir.
+As fases 1 a 5 do plano original (fundação, jornada, operação, gestão, entrega sobre a PoC) estão concluídas e publicadas.
+O trabalho agora segue as **etapas do Trello**, na ordem:
 
-### Fase 1 — Fundação
-
-**1.1 Backend: projeto e cliente da API externa**
-1. Projeto `rota-segura-api`, pacotes: `alunos, presenca, veiculos, dispositivos, responsaveis, jornada, alertas, dashboard, relatorios, auth, shared`.
-2. Um cliente por recurso com RestClient, **somente métodos GET**, base URL e token via env.
-3. `record PaginaApi<T>(List<T> data, Meta meta)`; utilitário que percorre até `last_page` (limite máximo configurável) e também busca página a página.
-4. Resilience4j: timeout 5 s, retry com backoff em 5xx/timeout, circuit breaker por recurso; com circuito aberto, devolver último valor em cache marcado como desatualizado.
-5. Caffeine: alunos, veículos, responsáveis, dispositivos 10 min; presença e KPIs 30 s.
-6. Erros globais com ProblemDetail (RFC 9457).
-7. Testes com WireMock: paginação, erro 500, timeout.
-
-**1.2 Backend: segurança e perfis**
-1. Login JWT + refresh rotativo; rate limit no login; CORS restrito; cabeçalhos de segurança.
-2. Perfis: `ADMIN`, `GESTAO`, `SECRETARIA`, `DIRETOR` (escopo: suas escolas), `MONITOR` (escopo: seus veículos). Escopo aplicado no serviço.
-3. Auditoria de acesso a perfil de aluno e exportações (quem, quando, id, IP) sem dado pessoal.
-4. Contato de responsáveis mascarado por padrão; revelar exige permissão e gera auditoria.
-5. Testes: cada perfil só vê seu escopo.
-
-**1.3 Frontend: base e design system**
-1. Projeto `rota-segura-web` conforme seção 3 e 5.
-2. Componentes: `kpi-card`, `chart-card` (4 estados), `status-badge`, `data-table`, `date-range-picker` (Hoje, 7 dias, 30 dias, Este mês), `filter-chips`.
-3. Tema ECharts a partir dos tokens; rótulos longos abreviados com tooltip.
-4. Interceptors de JWT/refresh e de erro (toast); serviço SSE com reconexão e indicador (online / reconectando / atrasado há X min).
-
-### Fase 2 — Núcleo: jornada do aluno
-
-**2.1 Backend: motor da jornada**
-1. Classificar leitores por `tipo_de_uso_dispositivo_id` (seção 2).
-2. `JornadaService`: por dia e escola (opcional), lê `presenca_escolar`, cruza com o leitor e monta `JornadaDoDia` por aluno: estado, hora de embarque, veículo, hora de chegada, escola, tempo de trajeto (min), divergências.
-3. Máquina de estados explícita (enum + transições válidas). Eventos fora de ordem ou duplicados (mesmo aluno, mesmo leitor, < 2 min) são ignorados e contados.
-4. Divergências da seção 1, janela configurável.
-5. Testes unitários de cada transição e divergência com `java.time.Clock` injetável.
-
-**2.2 Backend: endpoints do painel** (`/api/v1`, paginação e filtros `anoLetivo, escolaId, anoEscolar, turmaId, turno, dataInicio, dataFim`)
-- `GET /dashboard/resumo`, `GET /dashboard/sensiveis`
-- `GET /presenca/hoje`, `GET /presenca/periodo`
-- `GET /jornadas?data=`, `GET /alunos/{id}/jornadas?inicio&fim`
-- `GET /veiculos/status` (embarcados x esperados, ocupação %, estado, última leitura)
-- `GET /dispositivos/saude` (online/offline pela última leitura, leituras na última hora, falhas)
-- `GET /alunos`, `GET /alunos/{id}/perfil`
-- `POST /alunos/sincronizar` (chama `GET /api/alunos/sincronizar` externo, registra quem disparou e o resultado)
-- `GET /cadastro/pendencias` (sem biometria, sem responsável, sem veículo)
-- springdoc-openapi + testes MockMvc.
-
-**2.3 Frontend: Presença do Dia e Jornada**
-1. `/presenca`: KPIs, donut, tendência só de dias letivos, lista de ausentes com "ver jornada" e "contatar responsável" (mascarado), range picker único, selo "ao vivo".
-2. `/jornada` (tela nova): colunas por estado com contadores; card com iniciais, turma, veículo, horários e tempo de trajeto; cards mudam de coluna em tempo real; filtro por veículo/escola; painel lateral com linha do tempo do dia e leitor usado em cada passo.
-3. Teste: evento SSE `jornada.atualizada` move o card para a coluna certa.
-
-### Fase 3 — Operação
-
-**3.1 Backend: alertas e tempo real**
-1. Entidade `Alerta` (tipo, severidade, entidade, mensagem gerada dos dados, status `ABERTO|EM_ANALISE|RESOLVIDO`, resolvido_por/em, comentário).
-2. Regras plugáveis (`RegraAlerta`) avaliadas a cada 30 s: embarcou e não chegou; lotação > 90% (atenção) e > 100% (crítico); leitor sem leitura em horário de rota; chegada sem embarque; veículo diferente; cerca virtual (ônibus no raio da escola e aluno embarcado não passou no leitor em X min).
-3. Deduplicação: chave = tipo + entidade + janela; alerta aberto igual é atualizado, não recriado.
-4. `GET /alertas`, `PATCH /alertas/{id}` (comentário obrigatório ao resolver).
-5. SSE `GET /api/v1/stream`: `presenca.atualizada`, `jornada.atualizada`, `veiculo.atualizado`, `alerta.criado`, `alerta.atualizado`, `heartbeat` (15 s); reconexão com `Last-Event-ID`.
-6. Fila de avisos aos responsáveis a partir de `obter-notificacoes`.
-
-**3.2 Frontend: Veículos e leitores**
-- Lista com busca por placa e chips de estado com contadores; card com ocupação colorida por faixa, GPS e leitor.
-- Mapa Leaflet com marcadores por estado e legenda.
-- Detalhe do veículo: embarcados (iniciais + turma), saída, previsão de chegada pelo histórico, últimas leituras.
-- Aba "Leitores faciais": online/offline, última leitura, leituras/hora, falhas, tipo de uso, prefixo do veículo e escola (somente leitura, vindos da API), agrupados por escola e veículo.
-
-**3.3 Frontend: Alertas**
-- Resumo Críticos/Atenção/Informativos só de abertos; abas Abertos/Em análise/Resolvidos; chips de severidade.
-- Alerta deduplicado mostra "x ocorrências" e última hora.
-- Ações: assumir, resolver com comentário, ir para a entidade.
-- Crítico novo via SSE: toast persistente, som opcional, badge no menu.
-
-### Fase 4 — Gestão
-
-**4.1 Frontend: Dashboard**
-- KPIs clicáveis no topo: alunos ativos, frequência de hoje, na escola agora, veículos em rota, alertas abertos.
-- Matrículas por etapa (linhas por ano, ano atual destacado).
-- Frequência diária por escola em barras horizontais ordenadas, linha de média rotulada, cores por faixa (< 60% crítico, 60–85% atenção, > 85% ok).
-- Frequência anual por escola com destaque de uma escola.
-- Alunos, turmas e docentes por ano escolar; usuários conectados por perfil.
-- "Indicadores sensíveis" só para perfis autorizados.
-
-**4.2 Frontend: Alunos**
-- Lista com busca, filtro por escola e turno, virtual scroll; card com status de hoje e alertas pendentes.
-- Perfil: foto por URL assinada (placeholder com iniciais), turma, escola, veículo, responsáveis mascarados com "revelar" auditado, KPIs (`/api/alunos/kpi/{id}`), heatmap de presença dos últimos 90 dias letivos, histórico de jornadas, indicador de risco (faltas seguidas, queda de frequência).
-- Aba "Pendências de cadastro" e botão "Sincronizar alunos" com confirmação, progresso e resultado.
-
-**4.3 Relatórios (backend + frontend)**
-- `POST /relatorios/previa`; `GET /relatorios/frequencia.csv` (streaming, UTF-8 com BOM) e `.pdf`; relatório de veículos (viagens, embarcados, tempo médio, atrasos).
-- Relatórios agendados semanais por e-mail para o próprio usuário. Toda exportação auditada.
-- Tela com "7 dias" pré-selecionado, filtros, prévia antes de exportar.
-
-**4.4 Frontend: modo operação e busca global**
-- `/operacao` (modo TV): tela cheia, letras grandes, SSE, veículos em rota, embarcados x esperados por escola, críticos abertos, leitores offline, rotação entre escolas a cada 20 s.
-- Busca global Ctrl+K (alunos, veículos, leitores).
-
-### Fase 5 — Entrega
-1. Testcontainers; cobertura ≥ 80% em `domain` e `application` (JaCoCo); ArchUnit.
-2. Actuator (health do banco e da API externa) e métricas Micrometer (latência por rota externa, alertas criados, leitores offline).
-3. Dockerfile multi-stage, docker-compose, GitHub Actions (build, testes, análise estática, imagem).
-4. Playwright: login → dashboard → jornada → abrir aluno → resolver alerta → exportar CSV, com backend mockado e dados fictícios.
-5. README: como rodar, variáveis de ambiente, seed fictício.
+0. Preparação (OpenAPI no repo, acesso à homologação, decisões com o Renan, este arquivo, branch)
+1. Fundação na API v1: `ClienteCore`, formato de erro, valores de domínio, fonte por feature, WireMock, primeira tela (`/v1/situacao`)
+2. Identidade: login pelo CORE, JWKS no BFF, menu por permissão, usuários e perfis, remover login próprio
+3. Cadastros: escolas, turmas e turnos, calendário, alunos com foto, matrículas, responsáveis
+4. Leitores: lista, pendências, testar, vincular, reenviar
+5. Frequência (aguarda CORE) · 6. Frota e rotas (aguarda Transporte; parte já existe em `/v1/rastreamento` e `/v1/veiculos/{id}/*`) · 7. Carteirinha e vídeo · 8. Virada (remover PoC, limpar banco, deploy em `gestao.rotasegurabr.com.br`)
 
 ---
 
-## 7. Checklist antes de cada entrega
+## 9. Checklist antes de cada PR
 
-- [ ] DTOs gerados do Swagger, sem campos inventados
-- [ ] Nenhuma chamada à API externa além de GET
-- [ ] Nenhum dado real de aluno em código, testes, seeds, prints ou logs
+- [ ] DTOs/records gerados de `docs/core-openapi.json` (ou do Swagger da PoC), sem campos inventados
+- [ ] Nenhuma escrita na API da PoC; nenhum acesso ao banco do CORE
+- [ ] Erros do CORE tratados e devolvidos no formato `{"erro":{...}}`
+- [ ] Nenhum dado real de aluno em código, testes, seeds, prints ou logs; nenhum token em log
 - [ ] Todo card com estados carregando, vazio, erro e desatualizado
+- [ ] Menu e ações respeitam as permissões do `/v1/me` (teste passando)
 - [ ] Infantil e Fundamental com médias calculadas separadamente (teste passando)
 - [ ] Alertas sem duplicatas; contadores só de abertos
-- [ ] Chaves apenas em variáveis de ambiente
-- [ ] Cada perfil só vê seu escopo (teste passando)
+- [ ] Chaves e tokens apenas em variáveis de ambiente
+- [ ] CI verde

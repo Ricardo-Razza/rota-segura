@@ -1,0 +1,5210 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "Rota Segura CORE · API v1",
+    "version": "2026.12.04-b0137e8",
+    "description": "API v1 do **Rota Segura CORE**, consumida pelo sistema de gestão, pelo portal dos pais e pelo serviço de transporte.\n\n- Produção: `https://api.rotasegurabr.com.br/api/v1` · Homologação: `https://api-hml.rotasegurabr.com.br/api/v1`\n- Toda chamada leva `Authorization: Bearer <token>` (exceto `/situacao`).\n- Erro sempre no formato `{\"erro\": {\"codigo\", \"mensagem\", \"campos\"}}`.\n- Listas: `?page=&per_page=` → `{\"data\": [...], \"meta\": {...}}`. Datas em ISO 8601 com fuso. Campos em português.\n\nConvenções completas: `docs/contrato-api-v1.md` no repositório do CORE."
+  },
+  "servers": [
+    {
+      "url": "https://core-hml.kntsys.com.br/api"
+    }
+  ],
+  "security": [
+    {
+      "http": []
+    }
+  ],
+  "paths": {
+    "/v1/alunos/{aluno}/foto": {
+      "get": {
+        "operationId": "v1.alunos.foto",
+        "summary": "Foto de cadastro (imagem), pelo link temporário assinado que vem em foto_url no\ndetalhe do aluno. Quem gerou o link já passou pela permissão alunos.dados_sensiveis",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "operationId": "v1.alunos.foto.salvar",
+        "description": "Os vínculos com leitores voltam para pendente, para a face nova chegar aos aparelhos.",
+        "summary": "Enviar foto de cadastro (multipart, campo \"foto\")",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FotoAlunoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`AlunoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AlunoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos": {
+      "get": {
+        "operationId": "v1.alunos.index",
+        "description": "Filtros: busca (nome, CPF ou identificador do leitor), escola_id e turma_id\n(matrícula vigente hoje), situacao (ativo|inativo).",
+        "summary": "Listar alunos",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "escola_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "turma_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ativo",
+                "inativo"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.alunos.store",
+        "description": "Cria a pessoa (ou reaproveita a da rede com o mesmo CPF) e o identificador do leitor\n(R03). A matrícula é um passo à parte: POST /alunos/{id}/matriculas.",
+        "summary": "Cadastrar aluno",
+        "tags": [
+          "Aluno"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarAlunoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`AlunoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AlunoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos/{aluno}": {
+      "get": {
+        "operationId": "v1.alunos.show",
+        "summary": "Aluno com matrículas, responsáveis e leitores",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`AlunoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AlunoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.alunos.update",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarAlunoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`AlunoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AlunoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos/{aluno}/inativar": {
+      "post": {
+        "operationId": "v1.alunos.inativar",
+        "summary": "Inativar: o identificador também fica inativo e o leitor passa a recusar o aluno (R04)",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`AlunoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AlunoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos/{aluno}/reativar": {
+      "post": {
+        "operationId": "v1.alunos.reativar",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`AlunoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AlunoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos/{aluno}/responsaveis": {
+      "post": {
+        "operationId": "v1.alunos.responsaveis.store",
+        "summary": "Vincular responsável (com CPF, reaproveita a pessoa da rede)",
+        "tags": [
+          "AlunoResponsavel"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VincularResponsavelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`VinculoResponsavelResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VinculoResponsavelResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos/{aluno}/responsaveis/{responsavel}": {
+      "patch": {
+        "operationId": "v1.alunos.responsaveis.update",
+        "summary": "Alterar parentesco, principal ou autorização de retirada",
+        "tags": [
+          "AlunoResponsavel"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "responsavel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VincularResponsavelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`VinculoResponsavelResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VinculoResponsavelResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "v1.alunos.responsaveis.destroy",
+        "tags": [
+          "AlunoResponsavel"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "responsavel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/responsaveis/{responsavel}": {
+      "patch": {
+        "operationId": "v1.responsaveis.update",
+        "summary": "Alterar os dados do responsável (nome, CPF, telefone do WhatsApp e do login, e-mail)",
+        "tags": [
+          "AlunoResponsavel"
+        ],
+        "parameters": [
+          {
+            "name": "responsavel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarResponsavelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`ResponsavelResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ResponsavelResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/escolas/{escola}/calendario": {
+      "get": {
+        "operationId": "v1.calendario.index",
+        "summary": "Dias da escola no período (até 1 ano), opcionalmente de um turno",
+        "tags": [
+          "Calendario"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "turno_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                "1",
+                "2",
+                "3"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of `DiaCalendarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DiaCalendarioResource"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.calendario.store",
+        "summary": "Incluir um dia (ex.: sábado letivo)",
+        "tags": [
+          "Calendario"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarDiaCalendarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`DiaCalendarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DiaCalendarioResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/escolas/{escola}/calendario/gerar": {
+      "post": {
+        "operationId": "v1.calendario.gerar",
+        "description": "Idempotente (R31): dia e turno que já existem ficam como estão. Turma integral gera\nmatutino e vespertino (R32). Feriado nacional em dia de aula vira feriado (R33);\nestaduais, municipais e recessos se ajustam depois, dia a dia.",
+        "summary": "Gerar o ano letivo",
+        "tags": [
+          "Calendario"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GerarCalendarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "escola_id": {
+                          "type": "integer"
+                        },
+                        "periodo": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "turnos": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "criados": {
+                          "type": "integer",
+                          "const": 0
+                        },
+                        "ja_existiam": {
+                          "type": "integer",
+                          "const": 0
+                        },
+                        "dias_letivos": {
+                          "type": "integer",
+                          "const": 0
+                        },
+                        "feriados": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "nome": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "nome"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "escola_id",
+                        "periodo",
+                        "turnos",
+                        "criados",
+                        "ja_existiam",
+                        "dias_letivos",
+                        "feriados"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/escolas/{escola}/calendario/horario": {
+      "post": {
+        "operationId": "v1.calendario.horario",
+        "summary": "Horário de exceção num período (R35), ex.: às quartas a entrada é 09:30.\nSó altera dias já gerados. Horário null volta a valer o da turma",
+        "tags": [
+          "Calendario"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HorarioCalendarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "alterados": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "primeiro_dia": {
+                          "type": "string"
+                        },
+                        "ultimo_dia": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "alterados",
+                        "primeiro_dia",
+                        "ultimo_dia"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/calendario/{dia}": {
+      "patch": {
+        "operationId": "v1.calendario.update",
+        "summary": "Ajustar um dia: tipo, descrição, horário",
+        "tags": [
+          "Calendario"
+        ],
+        "parameters": [
+          {
+            "name": "dia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarDiaCalendarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`DiaCalendarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DiaCalendarioResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "v1.calendario.destroy",
+        "summary": "Excluir um dia: a escola não funciona nele (não cobra presença)",
+        "tags": [
+          "Calendario"
+        ],
+        "parameters": [
+          {
+            "name": "dia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/auth/entrar": {
+      "post": {
+        "operationId": "v1.auth.entrar",
+        "description": "Devolve o token de acesso (JWT, 15 minutos). O refresh vai num cookie HttpOnly\n(cliente=navegador, padrão) ou no corpo (cliente=aplicativo).",
+        "summary": "Entrar (gestão: e-mail e senha)",
+        "tags": [
+          "Entrar"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntrarRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/escolas": {
+      "get": {
+        "operationId": "v1.escolas.index",
+        "summary": "Escolas que o usuário pode ver (?busca= por nome ou INEP)",
+        "tags": [
+          "Escola"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.escolas.store",
+        "summary": "Cadastrar escola (na rede de quem cadastra). Coordenadas gravadas também como POINT",
+        "tags": [
+          "Escola"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarEscolaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`EscolaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/EscolaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/escolas/{escola}": {
+      "get": {
+        "operationId": "v1.escolas.show",
+        "tags": [
+          "Escola"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`EscolaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/EscolaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.escolas.update",
+        "tags": [
+          "Escola"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarEscolaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`EscolaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/EscolaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/leitores": {
+      "get": {
+        "operationId": "v1.leitores.index",
+        "summary": "Leitores da rede, com a contagem de alunos vinculados, enviados e pendentes",
+        "tags": [
+          "Leitor"
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of `LeitorResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LeitorResource"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.leitores.store",
+        "tags": [
+          "Leitor"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarLeitorRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`LeitorResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LeitorResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/leitores/{leitor}": {
+      "get": {
+        "operationId": "v1.leitores.show",
+        "tags": [
+          "Leitor"
+        ],
+        "parameters": [
+          {
+            "name": "leitor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`LeitorResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LeitorResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.leitores.update",
+        "tags": [
+          "Leitor"
+        ],
+        "parameters": [
+          {
+            "name": "leitor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarLeitorRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`LeitorResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LeitorResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/leitores/{leitor}/vincular-alunos": {
+      "post": {
+        "operationId": "v1.leitores.vincular-alunos",
+        "description": "Portaria: quem tem matrícula vigente na escola do leitor. Ônibus: a rede inteira.\nOs vínculos nascem pendentes; o envio é POST /leitores/{id}/enviar.",
+        "summary": "Vincular os alunos ativos ao leitor (R62)",
+        "tags": [
+          "Leitor"
+        ],
+        "parameters": [
+          {
+            "name": "leitor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "criados": {
+                          "type": "integer",
+                          "const": 0
+                        },
+                        "ja_vinculados": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "criados",
+                        "ja_vinculados"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/leitores/{leitor}/enviar": {
+      "post": {
+        "operationId": "v1.leitores.enviar",
+        "description": "Leitor offline: os alunos esperam sem gastar tentativa (R63) e o agendamento envia\nquando ele voltar. Responde 202 com o número de pendentes.",
+        "summary": "Enviar ao leitor os alunos pendentes (fila)",
+        "tags": [
+          "Leitor"
+        ],
+        "parameters": [
+          {
+            "name": "leitor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pendentes": {
+                          "type": "integer"
+                        },
+                        "enfileirado": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "pendentes",
+                        "enfileirado"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/leitores/{leitor}/testar": {
+      "get": {
+        "operationId": "v1.leitores.testar",
+        "summary": "Testar o caminho CORE → gateway → leitor, sem enviar nada",
+        "tags": [
+          "Leitor"
+        ],
+        "parameters": [
+          {
+            "name": "leitor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "etapas": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 0,
+                          "maxItems": 0
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "etapas"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/leitores/{leitor}/pendencias": {
+      "get": {
+        "operationId": "v1.leitores.pendencias",
+        "summary": "Alunos ainda não enviados a este leitor, com o motivo da última falha",
+        "tags": [
+          "Leitor"
+        ],
+        "parameters": [
+          {
+            "name": "leitor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos/{aluno}/matriculas": {
+      "post": {
+        "operationId": "v1.matriculas.store",
+        "summary": "Matricular o aluno numa turma a partir de data_inicio",
+        "tags": [
+          "Matricula"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatricularRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`MatriculaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MatriculaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/matriculas/{matricula}/encerrar": {
+      "post": {
+        "operationId": "v1.matriculas.encerrar",
+        "summary": "Encerrar a matrícula em aberto em data_fim (inclusive)",
+        "tags": [
+          "Matricula"
+        ],
+        "parameters": [
+          {
+            "name": "matricula",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EncerrarMatriculaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`MatriculaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MatriculaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "v1.me",
+        "description": "Perfis, rede, escolas, permissões (e filhos, para responsável). Os front-ends\nmontam o menu a partir daqui; quem decide é o servidor, a cada chamada.",
+        "summary": "Quem está logado",
+        "tags": [
+          "Me"
+        ],
+        "responses": {
+          "200": {
+            "description": "`MeResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MeResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/perfis": {
+      "get": {
+        "operationId": "v1.perfis.index",
+        "summary": "Perfis que podem ser dados a usuários da gestão, com as permissões de cada um",
+        "tags": [
+          "Perfil"
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of `PerfilResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PerfilResource"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/rastreamento/posicoes": {
+      "get": {
+        "operationId": "v1.rastreamento.posicoes",
+        "description": "Filtro: todos=true inclui os veículos inativos.",
+        "summary": "Última posição de cada veículo da rede, para o mapa",
+        "tags": [
+          "Rastreamento"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/rastreamento/cercas": {
+      "get": {
+        "operationId": "v1.rastreamento.cercas",
+        "summary": "Cercas eletrônicas dos veículos da rede, com os veículos de cada uma",
+        "tags": [
+          "Rastreamento"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}/posicao": {
+      "get": {
+        "operationId": "v1.veiculos.posicao",
+        "summary": "Última posição do veículo e situação do rastreador",
+        "tags": [
+          "Rastreamento"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "veiculo": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "prefixo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "placa": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "prefixo",
+                            "placa"
+                          ]
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": [
+                            "sem_rastreador",
+                            "rastreador_nao_encontrado",
+                            "em_movimento",
+                            "parado",
+                            "desatualizada",
+                            "sem_posicao"
+                          ]
+                        },
+                        "rastreador": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "online",
+                                "offline",
+                                "sem_sinal"
+                              ]
+                            },
+                            "ultima_comunicacao": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "ultima_comunicacao"
+                          ]
+                        },
+                        "posicao": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "latitude": {
+                              "type": "number"
+                            },
+                            "longitude": {
+                              "type": "number"
+                            },
+                            "data_hora": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "recebida_em": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "velocidade_kmh": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "direcao_graus": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "em_movimento": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "ignicao": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "valida": {
+                              "type": "boolean"
+                            },
+                            "endereco": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "odometro_metros": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "latitude",
+                            "longitude",
+                            "data_hora",
+                            "recebida_em",
+                            "velocidade_kmh",
+                            "direcao_graus",
+                            "em_movimento",
+                            "ignicao",
+                            "valida",
+                            "endereco",
+                            "odometro_metros"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "veiculo",
+                        "situacao",
+                        "rastreador",
+                        "posicao"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}/percurso": {
+      "get": {
+        "operationId": "v1.veiculos.percurso",
+        "summary": "Percurso: as posições do período, em ordem, para desenhar o caminho no mapa",
+        "tags": [
+          "Rastreamento"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}/viagens": {
+      "get": {
+        "operationId": "v1.veiculos.viagens",
+        "summary": "Viagens do período: partida, chegada, duração, distância e velocidades",
+        "tags": [
+          "Rastreamento"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}/paradas": {
+      "get": {
+        "operationId": "v1.veiculos.paradas",
+        "summary": "Paradas do período: onde e por quanto tempo o ônibus ficou parado",
+        "tags": [
+          "Rastreamento"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}/resumo": {
+      "get": {
+        "operationId": "v1.veiculos.resumo",
+        "summary": "Resumo do período: distância, velocidades e tempo de motor ligado",
+        "tags": [
+          "Rastreamento"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {}
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}/eventos": {
+      "get": {
+        "operationId": "v1.veiculos.eventos",
+        "summary": "Eventos do rastreador no período: movimento, parada, ignição, cerca, excesso de\nvelocidade, alarme, rastreador online/offline",
+        "tags": [
+          "Rastreamento"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}/cercas": {
+      "get": {
+        "operationId": "v1.veiculos.cercas",
+        "summary": "Cercas eletrônicas ligadas ao rastreador do veículo",
+        "tags": [
+          "Rastreamento"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/auth/responsavel/codigo": {
+      "post": {
+        "operationId": "v1.auth.responsavel.codigo",
+        "description": "A resposta é sempre a mesma, com ou sem cadastro: se CPF e telefone conferirem,\no código de 6 dígitos chega pelo WhatsApp e vale 10 minutos.",
+        "summary": "Pedir o código de acesso",
+        "tags": [
+          "Responsavel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedirCodigoResponsavelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mensagem": {
+                          "type": "string",
+                          "const": "Se os dados estiverem certos, você vai receber um código no WhatsApp."
+                        }
+                      },
+                      "required": [
+                        "mensagem"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/responsavel/entrar": {
+      "post": {
+        "operationId": "v1.auth.responsavel.entrar",
+        "summary": "Entrar com o código",
+        "tags": [
+          "Responsavel"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntrarResponsavelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/esqueci-senha": {
+      "post": {
+        "operationId": "v1.auth.esqueci-senha",
+        "description": "Resposta sempre igual: se o e-mail for de um usuário ativo, chega um link.",
+        "summary": "Esqueci a senha",
+        "tags": [
+          "Senha"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EsqueciSenhaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mensagem": {
+                          "type": "string",
+                          "const": "Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha."
+                        }
+                      },
+                      "required": [
+                        "mensagem"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/definir-senha": {
+      "post": {
+        "operationId": "v1.auth.definir-senha",
+        "description": "Mínimo de 10 caracteres, com letras e números. Encerra as sessões abertas.",
+        "summary": "Definir a senha (convite ou redefinição)",
+        "tags": [
+          "Senha"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinirSenhaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/renovar": {
+      "post": {
+        "operationId": "v1.auth.renovar",
+        "description": "Usa o refresh do cookie (navegador) ou do corpo (aplicativo) e devolve um token\nnovo e um refresh novo: o anterior deixa de valer. Refresh já usado que aparece\nde novo encerra a sessão inteira.",
+        "summary": "Renovar o token de acesso",
+        "tags": [
+          "Sessao"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenovarRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/sair": {
+      "post": {
+        "operationId": "v1.auth.sair",
+        "summary": "Sair (encerra a sessão deste aparelho)",
+        "tags": [
+          "Sessao"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenovarRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/sair-de-todos": {
+      "post": {
+        "operationId": "v1.auth.sair-de-todos",
+        "summary": "Sair de todos os aparelhos",
+        "tags": [
+          "Sessao"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/situacao": {
+      "get": {
+        "operationId": "v1.situacao",
+        "description": "Rota pública, sem token: confirma que o CORE está no ar, em qual ambiente e versão.",
+        "summary": "Situação da API",
+        "tags": [
+          "Situacao"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sistema": {
+                          "type": "string"
+                        },
+                        "versao": {
+                          "type": "string"
+                        },
+                        "ambiente": {
+                          "type": "string"
+                        },
+                        "data_hora": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "sistema",
+                        "versao",
+                        "ambiente",
+                        "data_hora"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/escolas/{escola}/turmas": {
+      "get": {
+        "operationId": "v1.turmas.index",
+        "summary": "Turmas da escola (?ano_letivo=2026), com o número de alunos com matrícula vigente hoje",
+        "tags": [
+          "Turma"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of `TurmaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TurmaResource"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.turmas.store",
+        "summary": "Cadastrar turma. A série (\"5º ANO\") entra no catálogo se ainda não existe",
+        "tags": [
+          "Turma"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarTurmaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`TurmaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TurmaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/turmas/{turma}": {
+      "get": {
+        "operationId": "v1.turmas.show",
+        "tags": [
+          "Turma"
+        ],
+        "parameters": [
+          {
+            "name": "turma",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`TurmaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TurmaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.turmas.update",
+        "summary": "Alterar turma. horario_inicio/horario_fim null limpam o horário",
+        "tags": [
+          "Turma"
+        ],
+        "parameters": [
+          {
+            "name": "turma",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarTurmaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`TurmaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TurmaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/usuarios": {
+      "get": {
+        "operationId": "v1.usuarios.index",
+        "summary": "Listar usuários (?busca= por nome ou e-mail)",
+        "tags": [
+          "Usuario"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.usuarios.store",
+        "description": "Nasce sem senha: recebe por e-mail o convite para definir a senha. Perfis de\nescopo \"escola\" exigem escola_id de uma escola da rede.",
+        "summary": "Cadastrar usuário",
+        "tags": [
+          "Usuario"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarUsuarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`UsuarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UsuarioResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/usuarios/{usuario}": {
+      "get": {
+        "operationId": "v1.usuarios.show",
+        "tags": [
+          "Usuario"
+        ],
+        "parameters": [
+          {
+            "name": "usuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`UsuarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UsuarioResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.usuarios.update",
+        "summary": "Alterar nome, e-mail ou perfis (perfis novos valem no próximo refresh)",
+        "tags": [
+          "Usuario"
+        ],
+        "parameters": [
+          {
+            "name": "usuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarUsuarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`UsuarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UsuarioResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/usuarios/{usuario}/desativar": {
+      "post": {
+        "operationId": "v1.usuarios.desativar",
+        "summary": "Desativar (encerra as sessões do usuário na hora)",
+        "tags": [
+          "Usuario"
+        ],
+        "parameters": [
+          {
+            "name": "usuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`UsuarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UsuarioResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/usuarios/{usuario}/reativar": {
+      "post": {
+        "operationId": "v1.usuarios.reativar",
+        "tags": [
+          "Usuario"
+        ],
+        "parameters": [
+          {
+            "name": "usuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`UsuarioResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UsuarioResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos": {
+      "get": {
+        "operationId": "v1.veiculos.index",
+        "description": "Filtros: busca (prefixo, placa ou modelo) e ativo (true/false).",
+        "summary": "Veículos da rede, com os leitores instalados",
+        "tags": [
+          "Veiculo"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.veiculos.store",
+        "tags": [
+          "Veiculo"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarVeiculoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "`VeiculoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VeiculoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/veiculos/{veiculo}": {
+      "get": {
+        "operationId": "v1.veiculos.show",
+        "tags": [
+          "Veiculo"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`VeiculoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VeiculoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.veiculos.update",
+        "tags": [
+          "Veiculo"
+        ],
+        "parameters": [
+          {
+            "name": "veiculo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvarVeiculoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`VeiculoResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VeiculoResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "http": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "AlunoResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ativo",
+              "inativo"
+            ]
+          },
+          "identificador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "escolaridade_id": {
+            "type": "integer"
+          },
+          "tem_foto": {
+            "type": "boolean"
+          },
+          "matricula_vigente": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {}
+          },
+          "cpf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data_nascimento": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "foto_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matriculas": {
+            "type": "array",
+            "items": {}
+          },
+          "responsaveis": {
+            "type": "array",
+            "items": {}
+          },
+          "leitores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "situacao",
+          "identificador",
+          "escolaridade_id",
+          "tem_foto",
+          "matricula_vigente"
+        ],
+        "title": "AlunoResource"
+      },
+      "AtualizarResponsavelRequest": {
+        "type": "object",
+        "description": "Dados do responsável (pessoa): nome, CPF, telefone e e-mail.",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 255
+          },
+          "cpf": {
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "maxLength": 191
+          }
+        },
+        "title": "AtualizarResponsavelRequest"
+      },
+      "DefinirSenhaRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "senha": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "senha_confirmation": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "token",
+          "senha",
+          "senha_confirmation"
+        ],
+        "title": "DefinirSenhaRequest"
+      },
+      "DiaCalendarioResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "escola_id": {
+            "type": "integer"
+          },
+          "dia": {
+            "type": "string"
+          },
+          "turno": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "nome": {
+                "type": "string",
+                "enum": [
+                  "matutino",
+                  "vespertino",
+                  "noturno",
+                  "integral"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "letivo",
+              "feriado",
+              "recesso",
+              "sabado_letivo",
+              "evento",
+              "suspenso"
+            ]
+          },
+          "cobra_presenca": {
+            "type": "boolean"
+          },
+          "descricao": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "horario_inicio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "horario_fim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "escola_id",
+          "dia",
+          "turno",
+          "tipo",
+          "cobra_presenca",
+          "descricao",
+          "horario_inicio",
+          "horario_fim"
+        ],
+        "title": "DiaCalendarioResource"
+      },
+      "EncerrarMatriculaRequest": {
+        "type": "object",
+        "properties": {
+          "data_fim": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "data_fim"
+        ],
+        "title": "EncerrarMatriculaRequest"
+      },
+      "EntrarRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 191
+          },
+          "senha": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "cliente": {
+            "type": "string",
+            "description": "navegador: refresh em cookie HttpOnly · aplicativo: refresh no corpo da resposta",
+            "enum": [
+              "navegador",
+              "aplicativo"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "senha"
+        ],
+        "title": "EntrarRequest"
+      },
+      "EntrarResponsavelRequest": {
+        "type": "object",
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "telefone": {
+            "type": "string",
+            "maxLength": 25
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "cliente": {
+            "type": "string",
+            "enum": [
+              "navegador",
+              "aplicativo"
+            ]
+          }
+        },
+        "required": [
+          "cpf",
+          "telefone",
+          "codigo"
+        ],
+        "title": "EntrarResponsavelRequest"
+      },
+      "EscolaResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "codigo_inep": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rede_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "endereco": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bairro": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "codigo_inep",
+          "rede_id",
+          "endereco",
+          "bairro",
+          "latitude",
+          "longitude"
+        ],
+        "title": "EscolaResource"
+      },
+      "EsqueciSenhaRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 191
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EsqueciSenhaRequest"
+      },
+      "FotoAlunoRequest": {
+        "type": "object",
+        "description": "Foto de cadastro: JPEG ou PNG até 5 MB. A conversão para o leitor (R66) é no envio.",
+        "properties": {
+          "foto": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "description": "Maximum file size: 5120 kilobytes."
+          }
+        },
+        "required": [
+          "foto"
+        ],
+        "title": "FotoAlunoRequest"
+      },
+      "GerarCalendarioRequest": {
+        "type": "object",
+        "description": "Geração do calendário (R31). Sem turnos: os das turmas da escola. Dias ISO: 1 = segunda.",
+        "properties": {
+          "inicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "fim": {
+            "type": "string",
+            "format": "date"
+          },
+          "turnos": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4"
+              ]
+            },
+            "minItems": 1
+          },
+          "dias_semana": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "minItems": 1
+          },
+          "marcar_feriados": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "inicio",
+          "fim"
+        ],
+        "title": "GerarCalendarioRequest"
+      },
+      "HorarioCalendarioRequest": {
+        "type": "object",
+        "description": "Horário de exceção (R35) num período, por turno e dias da semana. Horário null = o da turma.",
+        "properties": {
+          "inicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "fim": {
+            "type": "string",
+            "format": "date"
+          },
+          "turno_id": {
+            "type": "integer",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "horario_inicio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "horario_fim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dias_semana": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "inicio",
+          "fim",
+          "turno_id"
+        ],
+        "title": "HorarioCalendarioRequest"
+      },
+      "LeitorResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "descricao": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "escola": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "nome": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "veiculo_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id_isup": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mac": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "alunos": {
+            "type": "object",
+            "properties": {
+              "vinculados": {
+                "type": "integer"
+              },
+              "enviados": {
+                "type": "integer"
+              },
+              "pendentes": {
+                "type": "integer"
+              },
+              "com_falha": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "vinculados",
+              "enviados",
+              "pendentes",
+              "com_falha"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "descricao",
+          "tipo",
+          "escola",
+          "veiculo_id",
+          "id_isup",
+          "mac",
+          "alunos"
+        ],
+        "title": "LeitorResource"
+      },
+      "MatriculaResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "aluno_id": {
+            "type": "integer"
+          },
+          "turma": {
+            "anyOf": [
+              {
+                "type": "array"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            ]
+          },
+          "data_inicio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data_fim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vigente": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "aluno_id",
+          "turma",
+          "data_inicio",
+          "data_fim",
+          "vigente"
+        ],
+        "title": "MatriculaResource"
+      },
+      "MatricularRequest": {
+        "type": "object",
+        "description": "Matrícula nova. encerrar_anterior: a em aberto termina na véspera do início desta.",
+        "properties": {
+          "turma_id": {
+            "type": "integer"
+          },
+          "data_inicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "encerrar_anterior": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "turma_id",
+          "data_inicio"
+        ],
+        "title": "MatricularRequest"
+      },
+      "MeResource": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "gestao",
+                  "responsavel"
+                ]
+              },
+              "nome": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rede": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "nome": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "nome"
+                ]
+              },
+              "perfis": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "permissoes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "escolas": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "alunos": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 0,
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "id",
+              "tipo",
+              "nome",
+              "email",
+              "rede",
+              "perfis",
+              "permissoes",
+              "escolas",
+              "alunos"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "gestao",
+                  "responsavel"
+                ]
+              },
+              "nome": {},
+              "email": {
+                "type": "null"
+              },
+              "rede": {
+                "type": "null"
+              },
+              "perfis": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "codigo": {
+                        "type": "string",
+                        "const": "responsavel"
+                      },
+                      "nome": {
+                        "type": "string",
+                        "const": "Responsável"
+                      },
+                      "escopo": {
+                        "type": "string",
+                        "const": "proprio"
+                      },
+                      "escola": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "codigo",
+                      "nome",
+                      "escopo",
+                      "escola"
+                    ]
+                  }
+                ],
+                "minItems": 1,
+                "maxItems": 1
+              },
+              "permissoes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "escolas": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 0,
+                "maxItems": 0
+              },
+              "alunos": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "tipo",
+              "nome",
+              "email",
+              "rede",
+              "perfis",
+              "permissoes",
+              "escolas",
+              "alunos"
+            ]
+          }
+        ],
+        "title": "MeResource"
+      },
+      "PedirCodigoResponsavelRequest": {
+        "type": "object",
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "telefone": {
+            "type": "string",
+            "maxLength": 25
+          }
+        },
+        "required": [
+          "cpf",
+          "telefone"
+        ],
+        "title": "PedirCodigoResponsavelRequest"
+      },
+      "PerfilResource": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "escopo": {
+            "type": "string",
+            "enum": [
+              "rede",
+              "escola",
+              "proprio"
+            ]
+          },
+          "permissoes": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "codigo",
+          "nome",
+          "escopo",
+          "permissoes"
+        ],
+        "title": "PerfilResource"
+      },
+      "RenovarRequest": {
+        "type": "object",
+        "properties": {
+          "refresh_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Aplicativo manda no corpo; navegador manda pelo cookie rs_refresh.",
+            "maxLength": 200
+          }
+        },
+        "title": "RenovarRequest"
+      },
+      "ResponsavelResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "cpf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "telefone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ],
+        "title": "ResponsavelResource"
+      },
+      "SalvarAlunoRequest": {
+        "type": "object",
+        "description": "Cadastro (POST) e alteração (PATCH) de aluno.",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 255
+          },
+          "cpf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data_nascimento": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "escolaridade_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nome"
+        ],
+        "title": "SalvarAlunoRequest"
+      },
+      "SalvarDiaCalendarioRequest": {
+        "type": "object",
+        "description": "Dia do calendário incluído (POST) ou ajustado (PATCH) à mão.",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "format": "date"
+          },
+          "turno_id": {
+            "type": "integer",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "letivo",
+              "feriado",
+              "recesso",
+              "sabado_letivo",
+              "evento",
+              "suspenso"
+            ]
+          },
+          "descricao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "horario_inicio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "horario_fim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dia",
+          "turno_id"
+        ],
+        "title": "SalvarDiaCalendarioRequest"
+      },
+      "SalvarEscolaRequest": {
+        "type": "object",
+        "description": "Cadastro (POST) e alteração (PATCH) de escola. Coordenadas: as duas juntas.",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 255
+          },
+          "codigo_inep": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{8}$"
+          },
+          "endereco": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "bairro": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "nome"
+        ],
+        "title": "SalvarEscolaRequest"
+      },
+      "SalvarLeitorRequest": {
+        "type": "object",
+        "description": "Cadastro (POST) e alteração (PATCH) de leitor facial. id_isup: o ID ISUP configurado\nno aparelho (ex.: onibus01). Leitor escolar (portaria) precisa de escola.",
+        "properties": {
+          "descricao": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 255
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "veicular",
+              "escolar"
+            ]
+          },
+          "escola_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "veiculo_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id_isup": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9_.-]+$",
+            "maxLength": 100
+          },
+          "mac": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          }
+        },
+        "required": [
+          "descricao",
+          "tipo"
+        ],
+        "title": "SalvarLeitorRequest"
+      },
+      "SalvarTurmaRequest": {
+        "type": "object",
+        "description": "Cadastro (POST) e alteração (PATCH) de turma. turno_id: 1 matutino, 2 vespertino,\n3 noturno, 4 integral. Horários em HH:MM; null limpa (vale \"turma sem horário\").",
+        "properties": {
+          "serie": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "descricao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "turno_id": {
+            "type": "integer",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ]
+          },
+          "ano_letivo": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "iniciada",
+              "em_andamento",
+              "concluida"
+            ]
+          },
+          "horario_inicio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "horario_fim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tolerancia_atraso_minutos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          }
+        },
+        "required": [
+          "serie",
+          "turno_id",
+          "ano_letivo"
+        ],
+        "title": "SalvarTurmaRequest"
+      },
+      "SalvarUsuarioRequest": {
+        "type": "object",
+        "description": "Cadastro (POST: tudo obrigatório) e alteração (PATCH: só o que vier).",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 150
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 191
+          },
+          "perfis": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "perfil": {
+                  "type": "string"
+                },
+                "escola_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "perfil"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "nome",
+          "email",
+          "perfis"
+        ],
+        "title": "SalvarUsuarioRequest"
+      },
+      "SalvarVeiculoRequest": {
+        "type": "object",
+        "description": "Cadastro (POST) e alteração (PATCH) de veículo. placa: ABC1234 ou ABC1D23 (com ou\nsem hífen). rastreador: uniqueId do aparelho no Traccar.",
+        "properties": {
+          "prefixo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20
+          },
+          "placa": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "marca": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "modelo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "cor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 30
+          },
+          "capacidade": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rastreador": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          },
+          "ativo": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "placa"
+        ],
+        "title": "SalvarVeiculoRequest"
+      },
+      "TurmaResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "escola_id": {
+            "type": "integer"
+          },
+          "escola": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "nome": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "serie": {},
+          "descricao": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turno": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "nome": {
+                "type": "string",
+                "enum": [
+                  "matutino",
+                  "vespertino",
+                  "noturno",
+                  "integral"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "ano_letivo": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "iniciada",
+              "em_andamento",
+              "concluida"
+            ]
+          },
+          "horario_inicio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "horario_fim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tolerancia_atraso_minutos": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "alunos_vigentes": {}
+        },
+        "required": [
+          "id",
+          "escola_id",
+          "serie",
+          "descricao",
+          "turno",
+          "ano_letivo",
+          "situacao",
+          "horario_inicio",
+          "horario_fim",
+          "tolerancia_atraso_minutos",
+          "alunos_vigentes"
+        ],
+        "title": "TurmaResource"
+      },
+      "UsuarioResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ativo": {
+            "type": "boolean"
+          },
+          "senha_definida": {
+            "type": "boolean"
+          },
+          "ultimo_acesso_em": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "perfis": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "email",
+          "ativo",
+          "senha_definida",
+          "ultimo_acesso_em",
+          "perfis"
+        ],
+        "title": "UsuarioResource"
+      },
+      "VeiculoResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "prefixo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placa": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "marca": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modelo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capacidade": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rastreador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ativo": {
+            "type": "boolean"
+          },
+          "leitores": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 0,
+                "maxItems": 0
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "prefixo",
+          "placa",
+          "marca",
+          "modelo",
+          "cor",
+          "capacidade",
+          "rastreador",
+          "ativo",
+          "leitores"
+        ],
+        "title": "VeiculoResource"
+      },
+      "VincularResponsavelRequest": {
+        "type": "object",
+        "description": "Vincular responsável ao aluno (POST: dados da pessoa + vínculo) ou alterar o vínculo\n(PATCH: parentesco, principal, autorizado_retirar). Com CPF, a pessoa da rede é\nreaproveitada. Telefone é o do WhatsApp e do login dos pais.",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 255
+          },
+          "cpf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "telefone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "maxLength": 191
+          },
+          "parentesco": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          },
+          "principal": {
+            "type": "boolean"
+          },
+          "autorizado_retirar": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nome"
+        ],
+        "title": "VincularResponsavelRequest"
+      },
+      "VinculoResponsavelResource": {
+        "type": "object",
+        "properties": {
+          "responsavel_id": {
+            "type": "integer"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "parentesco": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "principal": {
+            "type": "boolean"
+          },
+          "autorizado_retirar": {
+            "type": "boolean"
+          },
+          "tem_telefone": {
+            "type": "boolean"
+          },
+          "cpf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "telefone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "responsavel_id",
+          "nome",
+          "parentesco",
+          "principal",
+          "autorizado_retirar",
+          "tem_telefone"
+        ],
+        "title": "VinculoResponsavelResource"
+      }
+    },
+    "responses": {
+      "ValidationException": {
+        "description": "Validation error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "description": "Errors overview."
+                },
+                "errors": {
+                  "type": "object",
+                  "description": "A detailed description of each field that failed validation.",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "message",
+                "errors"
+              ]
+            }
+          }
+        }
+      },
+      "AuthenticationException": {
+        "description": "Unauthenticated",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "description": "Error overview."
+                }
+              },
+              "required": [
+                "message"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
