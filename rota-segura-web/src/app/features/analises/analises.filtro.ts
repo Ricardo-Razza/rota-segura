@@ -209,6 +209,7 @@ export const TIPOS_ALERTA: Record<string, string> = {
   CERCA_VIRTUAL_SEM_DESEMBARQUE: 'Ônibus na escola sem desembarque',
   DESVIO_DE_ROTA: 'Desvio de rota',
   PARADA_FORA_DO_PADRAO: 'Parada fora do padrão',
+  VALOR_DE_DOMINIO_DESCONHECIDO: 'Valor do CORE desconhecido',
 };
 
 export function rotuloTipoAlerta(tipo: string): string {

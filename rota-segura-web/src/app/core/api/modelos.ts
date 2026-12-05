@@ -267,7 +267,8 @@ export interface DetalheVeiculo {
 }
 
 export type StatusAlerta = 'ABERTO' | 'EM_ANALISE' | 'RESOLVIDO';
-export type EntidadeAlerta = 'ALUNO' | 'VEICULO' | 'LEITOR';
+/** CONFIGURACAO: pendência de configuração do painel (ex.: valor do CORE sem mapeamento), sem tela de destino. */
+export type EntidadeAlerta = 'ALUNO' | 'VEICULO' | 'LEITOR' | 'CONFIGURACAO';
 
 export interface Alerta {
   id: number;
