@@ -50,6 +50,8 @@ class AlunosDoCoreTest {
 
         assertThat(resultado.desatualizado()).isFalse();
         assertThat(resultado.valor().itens()).hasSize(2);
+        // Na lista o CORE não manda os responsáveis: fica nulo ("não sabe"), e o perfil usa o índice.
+        assertThat(resultado.valor().itens().get(0).responsaveis()).isNull();
         AlunoDto um = resultado.valor().itens().get(0);
         assertThat(um.id()).isEqualTo("101");
         assertThat(um.nome()).isEqualTo("Aluno Fictício Um");
@@ -74,13 +76,16 @@ class AlunosDoCoreTest {
         CORE.stubFor(get(urlPathEqualTo("/api/v1/alunos/101")).willReturn(okJson("""
                 {"data":{"id":101,"nome":"Aluno Fictício Um","situacao":"ativo","foto_url":"https://core.invalid/f/1",
                  "matriculas":[{"id":7,"turma":%s,"vigente":true},{"id":6,"turma":[],"vigente":false}],
-                 "leitores":[{"leitor_id":5,"enviado":false},{"leitor_id":9,"enviado":true}]}}"""
+                 "leitores":[{"leitor_id":5,"enviado":false},{"leitor_id":9,"enviado":true}],
+                 "responsaveis":[{"responsavel_id":40,"nome":"Responsável Fictício","parentesco":"mae","principal":true,
+                   "autorizado_retirar":true,"tem_telefone":true,"cpf":null,"telefone":null,"email":null}]}}"""
                 .formatted(TURMA.formatted("vespertino")))));
 
         AlunoDto aluno = alunos.buscarPorId(101).valor();
 
         assertThat(aluno.imagem()).isEqualTo("https://core.invalid/f/1");
         assertThat(aluno.registradoDispositivo()).isEqualTo("1");
+        assertThat(aluno.responsaveis()).containsExactly(new AlunoDto.ResponsavelDoCadastro(40, "Responsável Fictício"));
         // Matrícula sem turma (o CORE manda [] sem a relação) é ignorada.
         assertThat(aluno.matriculas()).singleElement()
                 .satisfies(m -> assertThat(m.escolaTurmaTurnoDescricao()).isEqualTo("Vespertino"));

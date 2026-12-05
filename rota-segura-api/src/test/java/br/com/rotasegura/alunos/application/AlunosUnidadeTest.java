@@ -46,4 +46,13 @@ class AlunosUnidadeTest {
         assertThat(AlunosService.normalizar("  FICTÍCIO ")).isEqualTo("ficticio");
         assertThat(AlunosService.normalizar(null)).isEmpty();
     }
+
+    @Test
+    void fotoDoPerfilSoComOLinkDoCore() {
+        assertThat(PerfilAlunoService.linkDaFoto("https://core.invalid/api/v1/alunos/1/foto?signature=x"))
+                .isEqualTo("https://core.invalid/api/v1/alunos/1/foto?signature=x");
+        assertThat(PerfilAlunoService.linkDaFoto("data:image/png;base64,AAAA")).isNull();
+        assertThat(PerfilAlunoService.linkDaFoto("fotos/1.png")).isNull();
+        assertThat(PerfilAlunoService.linkDaFoto(null)).isNull();
+    }
 }

@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map } from 'rxjs';
 import { carga } from '../../core/api/carga';
+import { CoreApi } from '../../core/api/core-api.service';
 import { JornadaDoDia } from '../../core/api/modelos';
 import { PainelApi } from '../../core/api/painel-api.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -18,7 +28,7 @@ import { CalendarioHistorico } from './calendario-historico';
 const DIAS_CORRIDOS = 140;
 const DIAS_LETIVOS = 90;
 
-/** Perfil do aluno (acesso auditado no backend). Foto só por URL assinada; aqui, placeholder com iniciais. */
+/** Perfil do aluno (acesso auditado no backend). Foto só pelo link temporário; sem ela, as iniciais. */
 @Component({
   selector: 'rs-perfil-aluno',
   imports: [Icone, ChartCard, KpiCard, StatusBadge, RouterLink, CalendarioHistorico],
@@ -34,12 +44,16 @@ const DIAS_LETIVOS = 90;
             aria-label="Voltar para Alunos"
             ><rs-icone nome="esq" [tamanho]="18"
           /></a>
-          <span
-            class="foto"
-            role="img"
-            [attr.aria-label]="'Sem foto: iniciais ' + (p.aluno.iniciais || '')"
-            >{{ p.aluno.iniciais || '?' }}</span
-          >
+          @if (fotoLocal(); as src) {
+            <img class="foto" [src]="src" [alt]="'Foto de ' + (p.aluno.nome || 'aluno')" />
+          } @else {
+            <span
+              class="foto"
+              role="img"
+              [attr.aria-label]="'Sem foto: iniciais ' + (p.aluno.iniciais || '')"
+              >{{ p.aluno.iniciais || '?' }}</span
+            >
+          }
           <div class="dados">
             <h1>{{ p.aluno.nome || 'Aluno #' + p.aluno.id }}</h1>
             <p class="rs-nota">
@@ -192,6 +206,9 @@ const DIAS_LETIVOS = 90;
     h1 {
       font-size: 18px;
     }
+    img.foto {
+      object-fit: cover;
+    }
     .foto {
       display: grid;
       place-items: center;
@@ -221,6 +238,36 @@ export class PerfilAluno {
   protected readonly alunoId = computed(() => Number(this.id()));
 
   protected readonly perfil = carga(() => this.api.perfilAluno(this.alunoId()));
+  protected readonly fotoLocal = signal<string | null>(null);
+  private readonly fotos = inject(CoreApi);
+
+  constructor() {
+    let atual: string | null = null;
+    const liberar = () => {
+      if (atual) {
+        URL.revokeObjectURL(atual);
+        atual = null;
+      }
+    };
+    inject(DestroyRef).onDestroy(liberar);
+    // A foto vem por link temporário: busca a cada link novo e libera o blob anterior.
+    effect((aoLimpar) => {
+      const link = this.perfil.dados()?.fotoUrl ?? null;
+      liberar();
+      this.fotoLocal.set(null);
+      if (!link) {
+        return;
+      }
+      const assinatura = this.fotos.foto(link).subscribe({
+        next: (blob) => {
+          atual = URL.createObjectURL(blob);
+          this.fotoLocal.set(atual);
+        },
+        error: () => this.fotoLocal.set(null),
+      });
+      aoLimpar(() => assinatura.unsubscribe());
+    });
+  }
   /** Base dos indicadores do topo: sempre os últimos 90 dias letivos, seja qual for o ano do calendário. */
   protected readonly historico = carga(
     () => {

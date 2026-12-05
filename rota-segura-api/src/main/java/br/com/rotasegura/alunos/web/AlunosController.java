@@ -59,7 +59,7 @@ public class AlunosController {
     }
 
     @GetMapping("/alunos/{id}/perfil")
-    @Operation(summary = "Perfil do aluno (acesso auditado). Sem CPF, endereço ou imagem.")
+    @Operation(summary = "Perfil do aluno (acesso auditado). Sem CPF nem endereço; foto só por link temporário.")
     PerfilAluno perfil(@PathVariable long id) {
         return perfis.perfil(id);
     }

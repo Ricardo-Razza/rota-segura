@@ -378,6 +378,8 @@ export interface PerfilAluno {
     contatoDisponivel: boolean;
   }[];
   situacaoResponsaveis: { pronto: boolean; completo: boolean };
+  /** Link temporário da foto; nulo sem foto ou sem permissão para vê-la. */
+  fotoUrl?: string | null;
   desatualizado: boolean;
 }
 

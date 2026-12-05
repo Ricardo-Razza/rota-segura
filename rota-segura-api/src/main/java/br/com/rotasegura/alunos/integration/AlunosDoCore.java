@@ -70,7 +70,10 @@ public class AlunosDoCore implements FonteDeAlunos {
                 : a.matriculaVigente() != null ? List.of(a.matriculaVigente()) : List.of();
         return new AlunoDto(texto(a.id()), a.nome(), a.cpf(), a.dataNascimento(), null, null, a.fotoUrl(),
                 biometria(a), matriculas.stream().filter(m -> m != null && m.turma() != null)
-                .map(this::matricula).toList());
+                .map(this::matricula).toList(),
+                a.responsaveis() == null ? null : a.responsaveis().stream()
+                        .filter(r -> r != null && r.responsavelId() != null)
+                        .map(r -> new AlunoDto.ResponsavelDoCadastro(r.responsavelId(), r.nome())).toList());
     }
 
     private MatriculaDto matricula(MatriculaCoreDto m) {

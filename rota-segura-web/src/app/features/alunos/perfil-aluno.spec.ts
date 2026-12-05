@@ -35,16 +35,16 @@ describe('Perfil do aluno', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  async function abrir() {
+  async function abrir(perfil: object = PERFIL) {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(PerfilAluno);
     fixture.componentRef.setInput('id', '101');
     fixture.detectChanges();
     await fixture.whenStable();
-    http.expectOne((r) => r.url.endsWith('/alunos/101/perfil')).flush(PERFIL);
+    http.expectOne((r) => r.url.endsWith('/alunos/101/perfil')).flush(perfil);
     const pedidos = http.match((r) => r.url.endsWith('/alunos/101/jornadas'));
     await fixture.whenStable();
-    return { el: fixture.nativeElement as HTMLElement, pedidos };
+    return { el: fixture.nativeElement as HTMLElement, pedidos, http, fixture };
   }
 
   it('mostra o aluno numa faixa com nome, dados em uma linha e o caminho de volta', async () => {
@@ -70,5 +70,22 @@ describe('Perfil do aluno', () => {
     const inicios = pedidos.map((p) => p.request.params.get('inicio')!).sort();
     // 140 dias corridos até 27/11/2026.
     expect(inicios).toContain('2026-07-11');
+  });
+
+  it('mostra a foto pelo link temporário', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:foto-ficticia');
+    URL.revokeObjectURL = vi.fn();
+    const link = 'https://core.invalid/api/v1/alunos/101/foto?signature=ficticia';
+    const { el, http, fixture } = await abrir({ ...PERFIL, fotoUrl: link });
+    // Vai pelo repasse do BFF, sem sair do domínio do painel.
+    http.expectOne((r) => r.url.includes('/core/alunos/101/foto?')).flush(new Blob(['x']));
+    await fixture.whenStable();
+    expect(el.querySelector('img.foto')!.getAttribute('src')).toBe('blob:foto-ficticia');
+  });
+
+  it('sem foto mostra as iniciais', async () => {
+    const { el } = await abrir();
+    expect(el.querySelector('img.foto')).toBeNull();
+    expect(el.querySelector('span.foto')!.textContent!.trim()).toBe('AE');
   });
 });
