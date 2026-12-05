@@ -23,5 +23,5 @@ Opções avaliadas:
 - Sai do Spring: login próprio, usuários, perfis e escopo próprios, cálculo oficial de frequência e regras que já existem no CORE.
 - O Spring vira resource server: valida o JWT RS256 pelo `/.well-known/jwks.json` do CORE e repassa o mesmo token em cada chamada.
 - O Angular não chama o CORE direto (exceto, se for decidido, os endpoints de `/auth`).
-- Banco próprio do Spring fica mínimo; o destino dos recursos extras (alertas tratados, relatórios agendados, trajeto do GPS, paradas, modo TV) é decidido à parte.
+- Os recursos extras do painel (alertas tratados, relatórios agendados, trajeto e replay do GPS, paradas aprendidas, modo TV, jornada, análises, auditoria) **se mantêm** no Spring, com o banco próprio; só a fonte das entradas muda para o CORE.
 - O código Java e os testes existentes são aproveitados; a troca é feita por feature na camada `integration`.

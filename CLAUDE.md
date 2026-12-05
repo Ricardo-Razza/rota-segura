@@ -53,7 +53,9 @@ Angular  ──►  Spring (BFF)  ──►  API v1 do CORE   (fonte oficial)
 - regras que são do CORE (cálculo oficial de frequência, cadastros) — **não duplicar regra do CORE no Spring**;
 - acesso direto ao banco do CORE — **proibido**, só pela API.
 
-**Banco próprio do BFF:** mínimo. O destino dos recursos extras (alertas tratados, relatórios agendados, trajeto/replay do GPS, paradas aprendidas, modo TV) ainda está em decisão (Etapa 0 do Trello). Até decidir, não criar tabelas novas nem migrar esses recursos.
+**Recursos extras do painel se mantêm no BFF (decisão de 2026-12-05):** alertas com tratamento, relatórios agendados por e-mail, trajeto e replay do GPS, paradas aprendidas, modo operação (TV), motor da jornada, análises, busca global e auditoria. Continuam no Spring com o **banco próprio (MySQL)**; na migração só trocam a fonte das entradas (PoC → CORE). Ids de usuário gravados passam a ser os do CORE quando o login migrar. Onde o CORE já oferece o mesmo dado (`/v1/veiculos/{id}/percurso`, `/paradas`, `/v1/rastreamento/cercas`), comparar antes de manter cálculo próprio.
+
+**Ambientes:** `rotasegura.razzadev.io` é o ambiente de desenvolvimento e testes do Ricardo (domínio dele); o definitivo será `gestao.rotasegurabr.com.br` (Etapa 8). Domínios e URLs sempre por variável de ambiente, nada fixo no código.
 
 ### Fonte por feature (transição)
 
@@ -108,7 +110,7 @@ Detalhes que seguem valendo no adaptador da PoC:
 
 **Backend (BFF)** — `rota-segura-api/`
 - Java 21, Spring Boot 3.5, Maven
-- MySQL 8.4 + Flyway (banco próprio mínimo; ver seção 2)
+- MySQL 8.4 + Flyway (banco próprio dos recursos extras; ver seção 2)
 - Spring Security como resource server (JWT do CORE via JWKS)
 - RestClient, Resilience4j, Caffeine, springdoc-openapi
 - JUnit 5, Mockito, WireMock, Testcontainers, ArchUnit, JaCoCo (≥ 80% em `domain` e `application`)
