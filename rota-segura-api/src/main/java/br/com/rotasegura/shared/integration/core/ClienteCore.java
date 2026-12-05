@@ -6,6 +6,7 @@ import br.com.rotasegura.shared.integration.ColecaoPaginada;
 import br.com.rotasegura.shared.integration.ResultadoCache;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
@@ -19,8 +20,8 @@ import org.springframework.web.client.RestClient;
  * responde conforme as permissões e escolas de quem chama. Retry, circuit breaker e "último valor bom" vêm do
  * {@link ChamadaResiliente}, como no cliente da PoC.
  * <p>
- * Erros 4xx do CORE (401, 403, 404, 409, 422, 429) sobem como {@link HttpClientErrorException}, sem retry e sem
- * cair no "último valor bom"; a tradução para as exceções do painel fica no card "Ler o formato de erro do CORE".
+ * Erros 4xx do CORE (401, 403, 404, 409, 422, 429) viram as exceções do painel pelo {@link TradutorDeErrosCore},
+ * sem retry e sem cair no "último valor bom".
  */
 @Component
 public class ClienteCore {
@@ -43,7 +44,7 @@ public class ClienteCore {
                                                     ParameterizedTypeReference<PaginaCore<T>> tipo) {
         TokenCore token = tokens.tokenAtual();
         return chamada.comCache(recurso, chave(token, caminho + "?page=" + pagina),
-                () -> chamada.protegida(recurso, () -> getPagina(token, caminho, pagina, tipo)));
+                () -> chamada.protegida(recurso, () -> getPagina(recurso, token, caminho, pagina, tipo)));
     }
 
     /** Todas as páginas da lista, até o limite configurado. */
@@ -56,7 +57,7 @@ public class ClienteCore {
             PaginaCore<T> atual;
             do {
                 int numero = pagina;
-                atual = chamada.protegida(recurso, () -> getPagina(token, caminho, numero, tipo));
+                atual = chamada.protegida(recurso, () -> getPagina(recurso, token, caminho, numero, tipo));
                 itens.addAll(atual.data());
                 pagina++;
             } while (atual.temProxima() && pagina <= props.maxPaginas());
@@ -69,17 +70,14 @@ public class ClienteCore {
                                        ParameterizedTypeReference<Envelope<T>> tipo) {
         TokenCore token = tokens.tokenAtual();
         return chamada.comCache(recurso, chave(token, caminho + "/" + id), () -> chamada.protegida(recurso, () -> {
-            try {
-                Envelope<T> corpo = restClient.get().uri(caminho + "/{id}", id)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
-                        .retrieve().body(tipo);
-                if (corpo == null || corpo.data() == null) {
-                    throw new RecursoNaoEncontradoException(recurso.nome(), id);
-                }
-                return corpo.data();
-            } catch (HttpClientErrorException.NotFound e) {
+            Envelope<T> corpo = traduzindoErros(recurso, token.servico(), () -> restClient.get()
+                    .uri(caminho + "/{id}", id)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
+                    .retrieve().body(tipo));
+            if (corpo == null || corpo.data() == null) {
                 throw new RecursoNaoEncontradoException(recurso.nome(), id);
             }
+            return corpo.data();
         }));
     }
 
@@ -87,22 +85,31 @@ public class ClienteCore {
     public <T> ResultadoCache<T> publica(RecursoCore recurso, String caminho,
                                          ParameterizedTypeReference<Envelope<T>> tipo) {
         return chamada.comCache(recurso, "publico|" + caminho, () -> chamada.protegida(recurso, () -> {
-            Envelope<T> corpo = restClient.get().uri(caminho).retrieve().body(tipo);
+            Envelope<T> corpo = traduzindoErros(recurso, true, () -> restClient.get().uri(caminho).retrieve().body(tipo));
             return corpo == null ? null : corpo.data();
         }));
     }
 
-    private <T> PaginaCore<T> getPagina(TokenCore token, String caminho, int pagina,
+    private <T> PaginaCore<T> getPagina(RecursoCore recurso, TokenCore token, String caminho, int pagina,
                                         ParameterizedTypeReference<PaginaCore<T>> tipo) {
-        PaginaCore<T> corpo = restClient.get()
+        PaginaCore<T> corpo = traduzindoErros(recurso, token.servico(), () -> restClient.get()
                 .uri(uri -> uri.path(caminho)
                         .queryParam("page", pagina)
                         .queryParam("per_page", props.porPagina())
                         .build())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
                 .retrieve()
-                .body(tipo);
+                .body(tipo));
         return corpo == null ? new PaginaCore<>(List.of(), null) : corpo;
+    }
+
+    /** Executa a chamada HTTP convertendo os 4xx do CORE nas exceções do painel. 5xx e timeout seguem para o retry. */
+    private static <T> T traduzindoErros(RecursoCore recurso, boolean tokenDeServico, Supplier<T> chamadaHttp) {
+        try {
+            return chamadaHttp.get();
+        } catch (HttpClientErrorException e) {
+            throw TradutorDeErrosCore.traduzir(e, recurso, tokenDeServico);
+        }
     }
 
     private static String chave(TokenCore token, String resto) {
