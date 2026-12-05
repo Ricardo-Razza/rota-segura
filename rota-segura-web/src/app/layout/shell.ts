@@ -61,6 +61,7 @@ export const SECOES_CADASTROS: Secao[] = [
   { rota: '/cadastros/escolas', rotulo: 'Escolas e turmas', permissao: 'escolas.editar' },
   { rota: '/cadastros/calendario', rotulo: 'Calendário', permissao: 'escolas.editar' },
   { rota: '/cadastros/alunos', rotulo: 'Alunos', permissao: 'alunos.editar' },
+  { rota: '/cadastros/leitores', rotulo: 'Leitores', permissao: 'leitores.gerenciar' },
   { rota: '/cadastros/usuarios', rotulo: 'Usuários', permissao: 'usuarios.gerenciar' },
 ];
 

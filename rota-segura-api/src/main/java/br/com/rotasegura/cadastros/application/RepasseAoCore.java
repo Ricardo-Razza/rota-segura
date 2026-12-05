@@ -25,7 +25,7 @@ public class RepasseAoCore {
 
     /** Primeiro segmento aceito: só os recursos que as telas usam. */
     private static final Set<String> RECURSOS = Set.of("usuarios", "perfis", "escolas", "turmas", "calendario",
-            "alunos", "matriculas", "responsaveis", "leitores");
+            "alunos", "matriculas", "responsaveis", "leitores", "veiculos");
     private static final Set<HttpMethod> METODOS = Set.of(HttpMethod.GET, HttpMethod.POST, HttpMethod.PATCH,
             HttpMethod.DELETE);
     /** Segmentos só com letras minúsculas, dígitos, hífen e sublinhado: sem "..", sem barra dupla, sem encoding. */

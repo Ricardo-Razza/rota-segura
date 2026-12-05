@@ -183,19 +183,17 @@ describe('cadastro de alunos', () => {
     escola.value = '3';
     escola.dispatchEvent(new Event('change'));
     await fixture.whenStable();
-    http
-      .expectOne('/api/v1/core/escolas/3/turmas')
-      .flush({
-        data: [
-          {
-            id: 21,
-            serie: '5º ANO',
-            descricao: '51',
-            turno: { id: 1, nome: 'matutino' },
-            ano_letivo: 2026,
-          },
-        ],
-      });
+    http.expectOne('/api/v1/core/escolas/3/turmas').flush({
+      data: [
+        {
+          id: 21,
+          serie: '5º ANO',
+          descricao: '51',
+          turno: { id: 1, nome: 'matutino' },
+          ano_letivo: 2026,
+        },
+      ],
+    });
     await fixture.whenStable();
     turma.value = '21';
     turma.dispatchEvent(new Event('change'));
