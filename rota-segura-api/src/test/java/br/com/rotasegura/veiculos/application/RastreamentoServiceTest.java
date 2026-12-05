@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 
 import br.com.rotasegura.auth.application.EscopoService;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
 import br.com.rotasegura.jornada.application.JornadaProperties;
 import br.com.rotasegura.shared.application.CentralDeEventos;
 import br.com.rotasegura.shared.integration.ColecaoPaginada;
@@ -25,7 +25,7 @@ import br.com.rotasegura.veiculos.integration.DadosVeiculoDto;
 import br.com.rotasegura.veiculos.integration.DadosVeiculoDto.Atributos;
 import br.com.rotasegura.veiculos.integration.DadosVeiculoDto.LocalizacaoDto;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -45,8 +45,8 @@ class RastreamentoServiceTest {
 
     private static final Instant AGORA = Instant.parse("2026-03-10T11:00:00Z");
 
-    private final VeiculosClient veiculos = mock(VeiculosClient.class);
-    private final DispositivosClient dispositivos = mock(DispositivosClient.class);
+    private final FonteDeVeiculos veiculos = mock(FonteDeVeiculos.class);
+    private final FonteDeDispositivos dispositivos = mock(FonteDeDispositivos.class);
     private final CentralDeEventos eventos = mock(CentralDeEventos.class);
     private final JornadaProperties jornada = mock(JornadaProperties.class);
     private final PontoRastroSalvoRepository salvos = mock(PontoRastroSalvoRepository.class);

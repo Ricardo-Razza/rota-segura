@@ -24,7 +24,7 @@ import br.com.rotasegura.responsaveis.application.VinculosResponsaveisService;
 import br.com.rotasegura.shared.application.Periodo;
 import br.com.rotasegura.shared.integration.Conversoes;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
@@ -70,14 +70,14 @@ public class AnalisesService {
     private final CatalogoAlunosService catalogo;
     private final CalendarioLetivo calendario;
     private final VinculosResponsaveisService responsaveis;
-    private final VeiculosClient veiculos;
+    private final FonteDeVeiculos veiculos;
     private final AlertaRepository alertas;
     private final EscopoService escopo;
     private final DashboardProperties etapas;
     private final JornadaProperties regras;
 
     public AnalisesService(JornadaService jornadas, CatalogoAlunosService catalogo, CalendarioLetivo calendario,
-                           VinculosResponsaveisService responsaveis, VeiculosClient veiculos,
+                           VinculosResponsaveisService responsaveis, FonteDeVeiculos veiculos,
                            AlertaRepository alertas, EscopoService escopo, DashboardProperties etapas,
                            JornadaProperties regras) {
         this.jornadas = jornadas;

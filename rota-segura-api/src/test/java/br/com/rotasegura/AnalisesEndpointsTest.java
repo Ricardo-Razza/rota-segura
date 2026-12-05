@@ -13,18 +13,18 @@ import br.com.rotasegura.alertas.domain.EntidadeAlerta;
 import br.com.rotasegura.alertas.domain.Ocorrencia;
 import br.com.rotasegura.alertas.domain.TipoAlerta;
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.alunos.integration.MatriculaDto;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
 import br.com.rotasegura.jornada.domain.Severidade;
-import br.com.rotasegura.presenca.integration.PresencaClient;
+import br.com.rotasegura.presenca.integration.FonteDePresenca;
 import br.com.rotasegura.presenca.integration.PresencaDto;
 import br.com.rotasegura.responsaveis.integration.ResponsaveisClient;
 import br.com.rotasegura.shared.integration.ColecaoPaginada;
 import br.com.rotasegura.shared.integration.ResultadoCache;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -70,13 +70,13 @@ class AnalisesEndpointsTest {
     @MockitoSpyBean
     Clock relogio;
     @MockitoBean
-    AlunosClient alunos;
+    FonteDeAlunos alunos;
     @MockitoBean
-    DispositivosClient dispositivos;
+    FonteDeDispositivos dispositivos;
     @MockitoBean
-    PresencaClient presencas;
+    FonteDePresenca presencas;
     @MockitoBean
-    VeiculosClient veiculos;
+    FonteDeVeiculos veiculos;
     @MockitoBean
     ResponsaveisClient responsaveis;
 

@@ -6,7 +6,7 @@ import br.com.rotasegura.jornada.domain.EstadoJornada;
 import br.com.rotasegura.jornada.domain.JornadaDoDia;
 import br.com.rotasegura.jornada.domain.Passo;
 import br.com.rotasegura.jornada.domain.TipoLeitor;
-import br.com.rotasegura.presenca.integration.PresencaClient;
+import br.com.rotasegura.presenca.integration.FonteDePresenca;
 import br.com.rotasegura.presenca.integration.PresencaDto;
 import br.com.rotasegura.shared.erro.ApiExternaIndisponivelException;
 import br.com.rotasegura.shared.erro.RecursoNaoEncontradoException;
@@ -36,11 +36,11 @@ public class LocaisDaJornadaService {
 
     private final JornadaService jornadas;
     private final JornadasPainelService painel;
-    private final PresencaClient presencas;
+    private final FonteDePresenca presencas;
     private final AuditoriaService auditoria;
     private final PontoRastroSalvoRepository trajetos;
 
-    public LocaisDaJornadaService(JornadaService jornadas, JornadasPainelService painel, PresencaClient presencas,
+    public LocaisDaJornadaService(JornadaService jornadas, JornadasPainelService painel, FonteDePresenca presencas,
                                   AuditoriaService auditoria, PontoRastroSalvoRepository trajetos) {
         this.jornadas = jornadas;
         this.painel = painel;

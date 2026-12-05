@@ -61,6 +61,10 @@ Angular  ──►  Spring (BFF)  ──►  API v1 do CORE   (fonte oficial)
 
 Cada feature tem um adaptador da PoC e/ou do CORE na camada `integration`, escolhido por configuração (`application.yml`). Ao ligar uma feature no CORE, a tela não muda; quando todas estiverem no CORE, os adaptadores da PoC são removidos (Etapa 8).
 
+- Chave: `rota-segura.fonte.<alunos|presenca|veiculos|dispositivos>: poc | core` (env `ROTA_FONTE_*`). Os serviços só conhecem as interfaces `FonteDe...`; os adaptadores são `...DaPoc` e `...DoCore` (ArchUnit garante).
+- Presença, leitores, veículos e alunos se cruzam pelos ids, que são diferentes na PoC e no CORE: a subida do Spring é **barrada** com fontes misturadas, salvo `permitir-mistura: true` (só para testar uma tela). Presença no CORE é barrada até a Etapa 5.
+- Records do CORE ficam em `shared/integration/core/recurso`, um por recurso: o cache do `ClienteCore` é por caminho, então todo leitor de `/escolas` (por exemplo) usa o mesmo record.
+
 ---
 
 ## 3. API v1 do CORE (fonte oficial)

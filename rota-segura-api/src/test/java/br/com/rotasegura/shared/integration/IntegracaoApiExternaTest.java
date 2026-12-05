@@ -14,14 +14,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.rotasegura.BancoDeTeste;
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
-import br.com.rotasegura.presenca.integration.PresencaClient;
+import br.com.rotasegura.alunos.integration.AlunosDaPoc;
+import br.com.rotasegura.dispositivos.integration.DispositivosDaPoc;
+import br.com.rotasegura.presenca.integration.PresencaDaPoc;
 import br.com.rotasegura.responsaveis.integration.ResponsaveisClient;
 import br.com.rotasegura.shared.erro.ApiExternaIndisponivelException;
 import br.com.rotasegura.shared.erro.RecursoNaoEncontradoException;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.VeiculosDaPoc;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -56,15 +56,15 @@ class IntegracaoApiExternaTest {
     }
 
     @Autowired
-    VeiculosClient veiculos;
+    VeiculosDaPoc veiculos;
     @Autowired
-    DispositivosClient dispositivos;
+    DispositivosDaPoc dispositivos;
     @Autowired
-    AlunosClient alunos;
+    AlunosDaPoc alunos;
     @Autowired
     ResponsaveisClient responsaveis;
     @Autowired
-    PresencaClient presenca;
+    PresencaDaPoc presenca;
     @Autowired
     ChamadaResiliente chamada;
     @Autowired

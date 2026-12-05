@@ -1,7 +1,7 @@
 package br.com.rotasegura.jornada.application;
 
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.alunos.integration.MatriculaDto;
 import br.com.rotasegura.jornada.application.LeiturasDaApi.Carga;
 import br.com.rotasegura.jornada.application.ResumoJornadas.Descartes;
@@ -39,13 +39,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class JornadaService {
 
-    private final AlunosClient alunos;
+    private final FonteDeAlunos alunos;
     private final LeiturasDaApi leiturasDaApi;
     private final JornadaProperties propriedades;
     private final MotorJornada motor;
     private final Clock relogio;
 
-    public JornadaService(AlunosClient alunos, LeiturasDaApi leiturasDaApi, JornadaProperties propriedades,
+    public JornadaService(FonteDeAlunos alunos, LeiturasDaApi leiturasDaApi, JornadaProperties propriedades,
                           Clock relogio) {
         this.alunos = alunos;
         this.leiturasDaApi = leiturasDaApi;

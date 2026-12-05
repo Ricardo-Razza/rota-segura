@@ -1,12 +1,12 @@
 package br.com.rotasegura.jornada.application;
 
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
 import br.com.rotasegura.jornada.application.ClassificadorDeLeitores.Classificacao;
 import br.com.rotasegura.jornada.domain.Leitor;
 import br.com.rotasegura.jornada.domain.Leitura;
 import br.com.rotasegura.jornada.domain.TipoLeitor;
-import br.com.rotasegura.presenca.integration.PresencaClient;
+import br.com.rotasegura.presenca.integration.FonteDePresenca;
 import br.com.rotasegura.presenca.integration.PresencaDto;
 import br.com.rotasegura.shared.integration.ColecaoPaginada;
 import br.com.rotasegura.shared.integration.Conversoes;
@@ -30,12 +30,12 @@ public class LeiturasDaApi {
 
     private static final Logger LOG = LoggerFactory.getLogger(LeiturasDaApi.class);
 
-    private final DispositivosClient dispositivos;
-    private final PresencaClient presencas;
+    private final FonteDeDispositivos dispositivos;
+    private final FonteDePresenca presencas;
     private final ClassificadorDeLeitores classificador;
     private final JornadaProperties propriedades;
 
-    public LeiturasDaApi(DispositivosClient dispositivos, PresencaClient presencas,
+    public LeiturasDaApi(FonteDeDispositivos dispositivos, FonteDePresenca presencas,
                          ClassificadorDeLeitores classificador, JornadaProperties propriedades) {
         this.dispositivos = dispositivos;
         this.presencas = presencas;
