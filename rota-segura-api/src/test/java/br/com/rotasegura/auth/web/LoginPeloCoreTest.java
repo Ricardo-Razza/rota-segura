@@ -68,7 +68,7 @@ class LoginPeloCoreTest {
     }
 
     private static String sessao(String refresh) {
-        return "{\"data\":{\"access_token\":\"" + token(CHAVE) + "\",\"token_type\":\"Bearer\",\"expires_in\":900,"
+        return "{\"data\":{\"token_acesso\":\"" + token(CHAVE) + "\",\"tipo_token\":\"Bearer\",\"expira_em_segundos\":900,"
                 + "\"refresh_token\":\"" + refresh + "\"}}";
     }
 
