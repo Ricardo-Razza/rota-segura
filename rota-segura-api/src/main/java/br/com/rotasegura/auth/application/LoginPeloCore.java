@@ -7,6 +7,7 @@ import br.com.rotasegura.auth.domain.AcaoAuditoria;
 import br.com.rotasegura.auth.domain.Escopo;
 import br.com.rotasegura.shared.integration.core.AuthDoCore;
 import br.com.rotasegura.shared.integration.core.AuthDoCore.SessaoCore;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -32,7 +33,7 @@ public class LoginPeloCore {
 
     /** Sessão aberta no CORE e quem é o usuário (escopo e nome). */
     public record SessaoDoCore(String accessToken, long expiraEmSegundos, String refreshToken, Escopo escopo,
-                               String nome) {
+                               String nome, List<String> permissoes) {
         @Override
         public String toString() {
             return "SessaoDoCore[usuarioId=" + escopo.usuarioId() + "]";
@@ -81,6 +82,6 @@ public class LoginPeloCore {
     private SessaoDoCore abrir(SessaoCore sessao) {
         Jwt jwt = decoder.decode(sessao.accessToken());
         return new SessaoDoCore(sessao.accessToken(), sessao.expiraEmSegundos(), sessao.refreshToken(),
-                EscopoService.de(jwt), core.nome(sessao.accessToken()));
+                EscopoService.de(jwt), core.nome(sessao.accessToken()), PonteDePerfisCore.permissoes(jwt));
     }
 }

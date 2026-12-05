@@ -79,14 +79,14 @@ public class AuthController {
     @GetMapping("/me")
     UsuarioResponse eu(@AuthenticationPrincipal Jwt jwt) {
         if (PonteDePerfisCore.ehDoCore(jwt)) {
-            return UsuarioResponse.de(escopo.atual(), loginPeloCore.nome(jwt));
+            return UsuarioResponse.de(escopo.atual(), loginPeloCore.nome(jwt), PonteDePerfisCore.permissoes(jwt));
         }
         return UsuarioResponse.de(auth.usuario(escopo.atual().usuarioId()));
     }
 
     private ResponseEntity<TokenResponse> responder(SessaoDoCore sessao) {
         return responder(sessao.refreshToken(), new TokenResponse(sessao.accessToken(), sessao.expiraEmSegundos(),
-                UsuarioResponse.de(sessao.escopo(), sessao.nome())));
+                UsuarioResponse.de(sessao.escopo(), sessao.nome(), sessao.permissoes())));
     }
 
     private ResponseEntity<TokenResponse> responder(Sessao sessao) {

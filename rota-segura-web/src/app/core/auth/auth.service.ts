@@ -24,6 +24,11 @@ export class AuthService {
   readonly usuario = this._usuario.asReadonly();
   readonly autenticado = computed(() => this._usuario() !== null);
 
+  /** O usuário logado tem a permissão do CORE. */
+  pode(permissao: string): boolean {
+    return this._usuario()?.permissoes.includes(permissao) ?? false;
+  }
+
   token(): string | null {
     return this._token();
   }
