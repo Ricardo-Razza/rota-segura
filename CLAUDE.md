@@ -83,7 +83,9 @@ Cada feature tem um adaptador da PoC e/ou do CORE na camada `integration`, escol
 - Login de gestão: `POST /v1/auth/entrar` (e-mail e senha) → JWT de acesso **RS256, 15 min**. Refresh em cookie HttpOnly (cliente navegador) e **rotativo**: `POST /v1/auth/renovar` devolve token e refresh novos; refresh reutilizado encerra a sessão inteira. Saída: `POST /v1/auth/sair` e `/sair-de-todos`.
 - Chave pública: `GET https://core-hml.kntsys.com.br/.well-known/jwks.json` (`kid: core-1`). Claims: `iss` (URL do CORE), `aud` (hoje `core`, `transporte`), `sub`, `sid`, `tipo`, `perfis`, `permissoes`, `rede_id`, `escolas`.
 - `GET /v1/me` devolve usuário, rede, perfis (`codigo`, `escopo`, `escola`), escolas e **permissões** (strings como `alunos.ver`, `alunos.dados_sensiveis`, `frequencia.ajustar`, `leitores.gerenciar`, `usuarios.gerenciar`, `transporte.ver`, `operacao.ver`). **Menu e rotas do Angular saem das permissões**; o servidor decide de novo a cada chamada.
-- Perguntas em aberto: o `aud` do painel de gestão (validar qual?); o refresh por cookie atravessa o BFF ou o Angular fala com `/auth/*` do CORE direto (CORS, ROTAS-82)?
+- **Decidido (2026-12-05):** o login passa **pelo BFF**: o Spring chama `/auth/*` do CORE com `cliente=aplicativo` e guarda o refresh num cookie HttpOnly do próprio domínio do painel, sem gravar nada no banco. O Angular só fala com o Spring.
+- **Transição:** o BFF aceita o token antigo (HS256) e o do CORE (RS256, `DecodificadorDeTokens`, JWKS em `ROTA_CORE_JWKS_URI`; exige `iss`, `aud` contendo `ROTA_CORE_JWT_AUDIENCIA`, `tipo=gestao`). Os perfis do CORE passam pela **ponte temporária** `PonteDePerfisCore` (`admin_rede`→ADMIN, `secretaria`→SECRETARIA, `gestor_escolar`→DIRETOR, `monitor_onibus`→MONITOR por escolas), que sai no card de permissões.
+- Pergunta em aberto: o `aud` do painel de gestão (hoje vale `core`).
 
 ### Escritas
 

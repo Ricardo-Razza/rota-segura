@@ -1,9 +1,12 @@
 package br.com.rotasegura.auth.web;
 
 import br.com.rotasegura.auth.application.AuthProperties;
+import br.com.rotasegura.auth.application.JwtDoCoreProperties;
+import br.com.rotasegura.auth.application.PonteDePerfisCore;
 import br.com.rotasegura.auth.application.TokenService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -16,6 +19,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -86,10 +90,19 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** O claim "perfil" vira a autoridade ROLE_<PERFIL>. */
-    private static JwtAuthenticationConverter conversorDePerfil() {
+    /**
+     * O perfil vira a autoridade ROLE_<PERFIL>: no token antigo, pelo claim "perfil"; no do CORE, pela ponte de
+     * perfis. As permissões do CORE viram PERM_<permissao> (usadas a partir do card de permissões).
+     */
+    static JwtAuthenticationConverter conversorDePerfil() {
         JwtAuthenticationConverter conversor = new JwtAuthenticationConverter();
         conversor.setJwtGrantedAuthoritiesConverter(jwt -> {
+            if (PonteDePerfisCore.ehDoCore(jwt)) {
+                List<GrantedAuthority> autoridades = new ArrayList<>();
+                PonteDePerfisCore.perfil(jwt).ifPresent(p -> autoridades.add(new SimpleGrantedAuthority("ROLE_" + p)));
+                PonteDePerfisCore.permissoes(jwt).forEach(p -> autoridades.add(new SimpleGrantedAuthority("PERM_" + p)));
+                return autoridades;
+            }
             String perfil = jwt.getClaimAsString(TokenService.CLAIM_PERFIL);
             return perfil == null ? List.of() : List.of(new SimpleGrantedAuthority("ROLE_" + perfil));
         });
@@ -119,9 +132,11 @@ public class SecurityConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(chave(props)));
     }
 
+    /** Token do login antigo (HS256) e, com o JWKS configurado, o do CORE (RS256). */
     @Bean
-    JwtDecoder jwtDecoder(AuthProperties props) {
-        return NimbusJwtDecoder.withSecretKey(chave(props)).macAlgorithm(MacAlgorithm.HS256).build();
+    JwtDecoder jwtDecoder(AuthProperties props, JwtDoCoreProperties core) {
+        JwtDecoder proprio = NimbusJwtDecoder.withSecretKey(chave(props)).macAlgorithm(MacAlgorithm.HS256).build();
+        return new DecodificadorDeTokens(proprio, DecodificadorDeTokens.doCore(core));
     }
 
     private static SecretKey chave(AuthProperties props) {
