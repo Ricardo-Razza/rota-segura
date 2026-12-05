@@ -85,7 +85,8 @@ Cada feature tem um adaptador da PoC e/ou do CORE na camada `integration`, escol
 - `GET /v1/me` devolve usuário, rede, perfis (`codigo`, `escopo`, `escola`), escolas e **permissões** (strings como `alunos.ver`, `alunos.dados_sensiveis`, `frequencia.ajustar`, `leitores.gerenciar`, `usuarios.gerenciar`, `transporte.ver`, `operacao.ver`). **Menu e rotas do Angular saem das permissões**; o servidor decide de novo a cada chamada.
 - **Decidido (2026-12-05):** o login passa **pelo BFF**: o Spring chama `/auth/*` do CORE com `cliente=aplicativo` e guarda o refresh num cookie HttpOnly do próprio domínio do painel, sem gravar nada no banco. O Angular só fala com o Spring.
 - **Transição:** o BFF aceita o token antigo (HS256) e o do CORE (RS256, `DecodificadorDeTokens`, JWKS em `ROTA_CORE_JWKS_URI`; exige `iss`, `aud` contendo `ROTA_CORE_JWT_AUDIENCIA`, `tipo=gestao`). Os perfis do CORE passam pela **ponte temporária** `PonteDePerfisCore` (`admin_rede`→ADMIN, `secretaria`→SECRETARIA, `gestor_escolar`→DIRETOR, `monitor_onibus`→MONITOR por escolas), que sai no card de permissões.
-- Pergunta em aberto: o `aud` do painel de gestão (hoje vale `core`).
+- **Login pelo CORE (`LoginPeloCore` + `AuthDoCore`):** ligado quando `ROTA_CORE_JWKS_URI` está configurado. `/api/v1/auth/login|refresh|logout|me` continuam os mesmos para o Angular; por baixo, o BFF chama `/auth/entrar|renovar|sair` e `/me` do CORE. Recusa do refresh (vencido ou reutilizado) vira `sessao_expirada` e o interceptor manda para o login.
+- Perguntas em aberto: o `aud` do painel de gestão (hoje vale `core`); o formato da resposta de `/auth/entrar` e `/auth/renovar` (o OpenAPI diz só "object"; o BFF lê `access_token`, `refresh_token`, `expires_in`).
 
 ### Escritas
 
