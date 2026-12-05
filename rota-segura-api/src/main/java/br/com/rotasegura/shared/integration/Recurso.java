@@ -1,7 +1,7 @@
 package br.com.rotasegura.shared.integration;
 
-/** Recursos da API externa. Cada um tem seu próprio circuit breaker, retry e cache. */
-public enum Recurso {
+/** Recursos da API da PoC. Cada um tem seu próprio circuit breaker, retry e cache. */
+public enum Recurso implements RecursoProtegido {
     ALUNOS("alunos", false),
     VEICULOS("veiculos", false),
     RESPONSAVEIS("responsaveis", false),
@@ -18,12 +18,12 @@ public enum Recurso {
         this.tempoReal = tempoReal;
     }
 
-    /** Nome usado nas instâncias do Resilience4j. */
+    @Override
     public String nome() {
         return nome;
     }
 
-    /** Recursos de tempo real usam o TTL curto de cache. */
+    @Override
     public boolean tempoReal() {
         return tempoReal;
     }

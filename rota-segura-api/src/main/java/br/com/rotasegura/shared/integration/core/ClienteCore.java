@@ -1,0 +1,115 @@
+package br.com.rotasegura.shared.integration.core;
+
+import br.com.rotasegura.shared.erro.RecursoNaoEncontradoException;
+import br.com.rotasegura.shared.integration.ChamadaResiliente;
+import br.com.rotasegura.shared.integration.ColecaoPaginada;
+import br.com.rotasegura.shared.integration.ResultadoCache;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Cliente da API v1 do CORE: lista paginada, coleção completa, busca por id e rotas públicas.
+ * <p>
+ * Cada chamada leva o token do {@link FornecedorDeTokenCore}. O cache é separado por identidade, porque o CORE
+ * responde conforme as permissões e escolas de quem chama. Retry, circuit breaker e "último valor bom" vêm do
+ * {@link ChamadaResiliente}, como no cliente da PoC.
+ * <p>
+ * Erros 4xx do CORE (401, 403, 404, 409, 422, 429) sobem como {@link HttpClientErrorException}, sem retry e sem
+ * cair no "último valor bom"; a tradução para as exceções do painel fica no card "Ler o formato de erro do CORE".
+ */
+@Component
+public class ClienteCore {
+
+    private final RestClient restClient;
+    private final ChamadaResiliente chamada;
+    private final FornecedorDeTokenCore tokens;
+    private final ClienteCoreProperties props;
+
+    public ClienteCore(RestClient coreRestClient, ChamadaResiliente chamada, FornecedorDeTokenCore tokens,
+                       ClienteCoreProperties props) {
+        this.restClient = coreRestClient;
+        this.chamada = chamada;
+        this.tokens = tokens;
+        this.props = props;
+    }
+
+    /** Uma página da lista (a primeira é 1). */
+    public <T> ResultadoCache<PaginaCore<T>> pagina(RecursoCore recurso, String caminho, int pagina,
+                                                    ParameterizedTypeReference<PaginaCore<T>> tipo) {
+        TokenCore token = tokens.tokenAtual();
+        return chamada.comCache(recurso, chave(token, caminho + "?page=" + pagina),
+                () -> chamada.protegida(recurso, () -> getPagina(token, caminho, pagina, tipo)));
+    }
+
+    /** Todas as páginas da lista, até o limite configurado. */
+    public <T> ResultadoCache<ColecaoPaginada<T>> todas(RecursoCore recurso, String caminho,
+                                                        ParameterizedTypeReference<PaginaCore<T>> tipo) {
+        TokenCore token = tokens.tokenAtual();
+        return chamada.comCache(recurso, chave(token, caminho + "#todas"), () -> {
+            List<T> itens = new ArrayList<>();
+            int pagina = 1;
+            PaginaCore<T> atual;
+            do {
+                int numero = pagina;
+                atual = chamada.protegida(recurso, () -> getPagina(token, caminho, numero, tipo));
+                itens.addAll(atual.data());
+                pagina++;
+            } while (atual.temProxima() && pagina <= props.maxPaginas());
+            return new ColecaoPaginada<>(itens, pagina - 1, atual.temProxima());
+        });
+    }
+
+    /** Um registro pelo id, desembrulhando o {@code {"data": ...}} do CORE. */
+    public <T> ResultadoCache<T> porId(RecursoCore recurso, String caminho, long id,
+                                       ParameterizedTypeReference<Envelope<T>> tipo) {
+        TokenCore token = tokens.tokenAtual();
+        return chamada.comCache(recurso, chave(token, caminho + "/" + id), () -> chamada.protegida(recurso, () -> {
+            try {
+                Envelope<T> corpo = restClient.get().uri(caminho + "/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
+                        .retrieve().body(tipo);
+                if (corpo == null || corpo.data() == null) {
+                    throw new RecursoNaoEncontradoException(recurso.nome(), id);
+                }
+                return corpo.data();
+            } catch (HttpClientErrorException.NotFound e) {
+                throw new RecursoNaoEncontradoException(recurso.nome(), id);
+            }
+        }));
+    }
+
+    /** Rota pública do CORE (sem token), ex.: {@code /situacao}. Cache único para todos. */
+    public <T> ResultadoCache<T> publica(RecursoCore recurso, String caminho,
+                                         ParameterizedTypeReference<Envelope<T>> tipo) {
+        return chamada.comCache(recurso, "publico|" + caminho, () -> chamada.protegida(recurso, () -> {
+            Envelope<T> corpo = restClient.get().uri(caminho).retrieve().body(tipo);
+            return corpo == null ? null : corpo.data();
+        }));
+    }
+
+    private <T> PaginaCore<T> getPagina(TokenCore token, String caminho, int pagina,
+                                        ParameterizedTypeReference<PaginaCore<T>> tipo) {
+        PaginaCore<T> corpo = restClient.get()
+                .uri(uri -> uri.path(caminho)
+                        .queryParam("page", pagina)
+                        .queryParam("per_page", props.porPagina())
+                        .build())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
+                .retrieve()
+                .body(tipo);
+        return corpo == null ? new PaginaCore<>(List.of(), null) : corpo;
+    }
+
+    private static String chave(TokenCore token, String resto) {
+        return token.identidade() + '|' + resto;
+    }
+
+    /** Envelope de registro único do CORE: {@code {"data": {...}}}. */
+    public record Envelope<T>(T data) {
+    }
+}
