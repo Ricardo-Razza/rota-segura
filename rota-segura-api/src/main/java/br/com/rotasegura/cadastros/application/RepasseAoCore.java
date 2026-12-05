@@ -3,6 +3,8 @@ package br.com.rotasegura.cadastros.application;
 import br.com.rotasegura.auth.application.PonteDePerfisCore;
 import br.com.rotasegura.shared.erro.AcessoNegadoException;
 import br.com.rotasegura.shared.erro.RecursoNaoEncontradoException;
+import br.com.rotasegura.shared.erro.RequisicaoInvalidaException;
+import java.util.Map;
 import br.com.rotasegura.shared.integration.core.RepasseCore;
 import br.com.rotasegura.shared.integration.core.RepasseCore.RespostaCore;
 import java.util.Set;
@@ -31,6 +33,9 @@ public class RepasseAoCore {
     /** Query string já codificada pelo navegador; sem espaço nem caractere de controle. */
     private static final Pattern CONSULTA = Pattern.compile("^[A-Za-z0-9_.~%=&+\\-\\[\\]]*$");
 
+    /** Maior corpo aceito (a foto de cadastro é o maior caso). */
+    static final int MAIOR_CORPO = 5 * 1024 * 1024;
+
     private final RepasseCore core;
 
     public RepasseAoCore(RepasseCore core) {
@@ -45,6 +50,9 @@ public class RepasseAoCore {
         }
         if (!METODOS.contains(metodo) || !aceito(caminho) || (consulta != null && !CONSULTA.matcher(consulta).matches())) {
             throw new RecursoNaoEncontradoException("Rota de cadastro inexistente.", "nao_encontrado");
+        }
+        if (corpo != null && corpo.length > MAIOR_CORPO) {
+            throw new RequisicaoInvalidaException("Arquivo grande demais (máximo de 5 MB).", "corpo_grande", Map.of());
         }
         RespostaCore resposta = core.repassar(metodo, caminho, consulta, tipo, corpo, jwt.getTokenValue());
         ResponseEntity.BodyBuilder saida = ResponseEntity.status(resposta.status());

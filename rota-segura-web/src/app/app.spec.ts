@@ -22,6 +22,9 @@ describe('App', () => {
     const features = (area?.children ?? []).filter((rota) => rota.path);
     expect(features.map((rota) => rota.path)).toEqual([
       'dashboard',
+      'cadastros/escolas',
+      'cadastros/calendario',
+      'cadastros/alunos',
       'cadastros/usuarios',
       'escolas',
       'presenca',

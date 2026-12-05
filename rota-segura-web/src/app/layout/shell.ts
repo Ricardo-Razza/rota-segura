@@ -58,6 +58,9 @@ type Secao = { rota: string; rotulo: string; permissao?: string };
 
 /** Subnavegação de "Cadastros" (telas sobre o CORE; exigem o login do CORE). */
 export const SECOES_CADASTROS: Secao[] = [
+  { rota: '/cadastros/escolas', rotulo: 'Escolas e turmas', permissao: 'escolas.editar' },
+  { rota: '/cadastros/calendario', rotulo: 'Calendário', permissao: 'escolas.editar' },
+  { rota: '/cadastros/alunos', rotulo: 'Alunos', permissao: 'alunos.editar' },
   { rota: '/cadastros/usuarios', rotulo: 'Usuários', permissao: 'usuarios.gerenciar' },
 ];
 
@@ -333,6 +336,9 @@ export function iniciais(nome: string | null | undefined): string {
       gap: 4px;
       flex: 1;
       min-width: 0;
+      /* Com muitos destinos em tela estreita, rola em vez de cortar o último. */
+      overflow-x: auto;
+      scrollbar-width: none;
     }
     .nav a {
       display: inline-flex;

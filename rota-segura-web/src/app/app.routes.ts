@@ -30,6 +30,26 @@ export const routes: Routes = [
       { path: 'dashboard', loadChildren: () => import('./features/dashboard/dashboard.routes') },
       // Cada área exige a permissão do CORE que a libera (o menu, em DESTINOS e SECOES_*, usa as mesmas).
       {
+        path: 'cadastros/escolas',
+        title: 'Escolas e turmas · Rota Segura',
+        canActivate: [permissaoGuard('escolas.editar')],
+        loadComponent: () =>
+          import('./features/cadastros/escolas-turmas').then((m) => m.EscolasTurmas),
+      },
+      {
+        path: 'cadastros/calendario',
+        title: 'Calendário escolar · Rota Segura',
+        canActivate: [permissaoGuard('escolas.editar')],
+        loadComponent: () => import('./features/cadastros/calendario').then((m) => m.Calendario),
+      },
+      {
+        path: 'cadastros/alunos',
+        title: 'Cadastro de alunos · Rota Segura',
+        canActivate: [permissaoGuard('alunos.editar')],
+        loadComponent: () =>
+          import('./features/cadastros/alunos-cadastro').then((m) => m.AlunosCadastro),
+      },
+      {
         path: 'cadastros/usuarios',
         title: 'Usuários · Rota Segura',
         canActivate: [permissaoGuard('usuarios.gerenciar')],
