@@ -108,7 +108,7 @@ class PainelEndpointsTest {
                 .andExpect(jsonPath("$.jornadas.itens[*].aluno.id", contains(101)));
         mvc.perform(get("/api/v1/jornadas").param("data", DIA).param("escolaId", "60").with(diretorDa(50)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.type").value("urn:rota-segura:erro:acesso-negado"));
+                .andExpect(jsonPath("$.erro.codigo").value("acesso_negado"));
     }
 
     @Test
@@ -146,7 +146,7 @@ class PainelEndpointsTest {
         mvc.perform(get("/api/v1/alunos/101/jornadas").param("inicio", "2026-01-01").param("fim", DIA)
                         .with(perfil("GESTAO")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.type").value("urn:rota-segura:erro:requisicao-invalida"));
+                .andExpect(jsonPath("$.erro.codigo").value("requisicao_invalida"));
     }
 
     @Test
@@ -309,10 +309,11 @@ class PainelEndpointsTest {
     }
 
     @Test
-    void paginaForaDoLimiteViraProblemDetail() throws Exception {
+    void paginaForaDoLimiteViraErroNoFormatoDoContrato() throws Exception {
         mvc.perform(get("/api/v1/jornadas").param("data", DIA).param("tamanho", "500").with(perfil("GESTAO")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.erro.codigo").value("requisicao_invalida"))
+                .andExpect(jsonPath("$.erro.mensagem").isNotEmpty());
     }
 
     @Test

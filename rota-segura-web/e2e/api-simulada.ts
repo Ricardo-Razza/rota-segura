@@ -383,7 +383,7 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
     if (caminho === '/auth/refresh') {
       return estado.logado
         ? json(token())
-        : json({ type: 'urn:rota-segura:erro:nao-autenticado', status: 401 }, 401);
+        : json({ erro: { codigo: 'nao_autenticado', mensagem: 'Sessão expirada.' } }, 401);
     }
     if (caminho === '/auth/logout') {
       estado.logado = false;
@@ -743,7 +743,10 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
       return json(analise(caminho.slice('/analises/'.length)));
     }
 
-    return json({ type: 'urn:rota-segura:erro:nao-simulado', title: caminho, status: 404 }, 404);
+    return json(
+      { erro: { codigo: 'nao_simulado', mensagem: `Rota não simulada: ${caminho}` } },
+      404,
+    );
   });
 
   return { chamadas };

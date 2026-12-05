@@ -45,7 +45,12 @@ describe('Login', () => {
     auth.login.mockReturnValue(
       throwError(
         () =>
-          new HttpErrorResponse({ status: 401, error: { detail: 'Login ou senha inválidos.' } }),
+          new HttpErrorResponse({
+            status: 401,
+            error: {
+              erro: { codigo: 'credenciais_invalidas', mensagem: 'Login ou senha inválidos.' },
+            },
+          }),
       ),
     );
     const { el, enviar } = montar();

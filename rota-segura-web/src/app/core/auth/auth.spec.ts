@@ -130,14 +130,14 @@ describe('autenticação no frontend', () => {
     expect(navegar).toHaveBeenCalledWith(['/login']);
   });
 
-  it('erro de API vira toast com o detalhe do ProblemDetail', () => {
+  it('erro de API vira toast com a mensagem do formato do contrato', () => {
     entrar();
     http.get('/api/v1/veiculos').subscribe({ error: () => undefined });
 
     backend
       .expectOne('/api/v1/veiculos')
       .flush(
-        { title: 'Fonte de dados indisponível', detail: 'A fonte de dados está indisponível.' },
+        { erro: { codigo: 'fonte_indisponivel', mensagem: 'A fonte de dados está indisponível.' } },
         { status: 503, statusText: 'x' },
       );
 
@@ -153,7 +153,10 @@ describe('autenticação no frontend', () => {
     auth.login('usuario.teste', 'errada').subscribe({ error: () => undefined });
     backend
       .expectOne('/api/v1/auth/login')
-      .flush({ detail: 'Login ou senha inválidos.' }, { status: 401, statusText: 'x' });
+      .flush(
+        { erro: { codigo: 'credenciais_invalidas', mensagem: 'Login ou senha inválidos.' } },
+        { status: 401, statusText: 'x' },
+      );
 
     expect(toasts.toasts().map((t) => t.mensagem)).toEqual([
       'Sem conexão com o servidor. Verifique sua rede e tente de novo.',
