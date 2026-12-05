@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
  */
 export const ICONES = {
   agora: ['M3 10.5 12 3l9 7.5', 'M5 9v12h14V9'],
+  pasta: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'],
   escola: ['M3 21h18', 'M5 21V9l7-5 7 5v12', 'M10 21v-5h4v5'],
   onibus: ['M6 3h12a2 2 0 0 1 2 2v12H4V5a2 2 0 0 1 2-2Z', 'M4 11h16', 'M7 21v-4', 'M17 21v-4'],
   aluno: ['M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z', 'M4 21a8 8 0 0 1 16 0'],

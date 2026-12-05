@@ -28,7 +28,13 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', loadChildren: () => import('./features/dashboard/dashboard.routes') },
-      // Cada área exige a permissão do CORE que a libera (o menu, em DESTINOS, usa as mesmas).
+      // Cada área exige a permissão do CORE que a libera (o menu, em DESTINOS e SECOES_*, usa as mesmas).
+      {
+        path: 'cadastros/usuarios',
+        title: 'Usuários · Rota Segura',
+        canActivate: [permissaoGuard('usuarios.gerenciar')],
+        loadComponent: () => import('./features/usuarios/usuarios').then((m) => m.Usuarios),
+      },
       {
         path: 'escolas',
         canActivate: [permissaoGuard('escolas.ver')],
