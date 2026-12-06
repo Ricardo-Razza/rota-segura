@@ -8,6 +8,8 @@ export interface Usuario {
   veiculos: number[];
   podeRevelarContato: boolean;
   podeVerIndicadoresSensiveis: boolean;
+  /** Permissões do CORE (ex.: `frequencia.ver`). Esconder no front é conveniência: quem decide é a API (403). */
+  permissoes: string[];
 }
 
 export interface RespostaToken {

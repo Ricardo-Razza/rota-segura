@@ -228,6 +228,17 @@ const USUARIO = {
   veiculos: [],
   podeRevelarContato: true,
   podeVerIndicadoresSensiveis: true,
+  permissoes: [
+    'alunos.dados_sensiveis',
+    'alunos.editar',
+    'alunos.ver',
+    'escolas.ver',
+    'frequencia.ajustar',
+    'frequencia.ver',
+    'notificacoes.ver',
+    'operacao.ver',
+    'transporte.ver',
+  ],
 };
 
 const aluno = (id: number, nome: string, iniciais: string) => ({

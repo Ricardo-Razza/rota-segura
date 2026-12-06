@@ -84,6 +84,7 @@ class LoginPeloCoreTest {
                 .andExpect(jsonPath("$.usuario.nome").value("Gestora Fictícia"))
                 .andExpect(jsonPath("$.usuario.perfil").value("DIRETOR"))
                 .andExpect(jsonPath("$.usuario.escolas[0]").value(3))
+                .andExpect(jsonPath("$.usuario.permissoes").value(org.hamcrest.Matchers.contains("alunos.ver", "frequencia.ver")))
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("rs_refresh=refresh-1")))
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("HttpOnly")));
 
@@ -142,7 +143,8 @@ class LoginPeloCoreTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Gestora Fictícia"))
                 .andExpect(jsonPath("$.perfil").value("DIRETOR"))
-                .andExpect(jsonPath("$.veiculos").isEmpty());
+                .andExpect(jsonPath("$.veiculos").isEmpty())
+                .andExpect(jsonPath("$.permissoes[1]").value("frequencia.ver"));
 
         CORE.verify(WireMock.getRequestedFor(urlPathEqualTo("/me"))
                 .withHeader(HttpHeaders.AUTHORIZATION, equalTo("Bearer " + acesso)));

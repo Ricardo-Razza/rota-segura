@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { ToastService } from '../toast/toast.service';
-import { autenticadoGuard, perfilGuard } from './auth.guards';
+import { autenticadoGuard, permissaoGuard } from './auth.guards';
 import { authInterceptor } from './auth.interceptor';
 import { RespostaToken } from './auth.models';
 import { AuthService } from './auth.service';
@@ -26,6 +26,7 @@ function resposta(
       veiculos: [],
       podeRevelarContato: true,
       podeVerIndicadoresSensiveis: true,
+      permissoes: ['alunos.ver', 'escolas.ver', 'transporte.ver'],
     },
   };
 }
@@ -193,16 +194,20 @@ describe('autenticação no frontend', () => {
     );
   });
 
-  it('guarda de perfil só deixa passar os perfis autorizados', () => {
+  it('sem frequencia.ver a rota não abre nem pela URL; com a permissão, abre', () => {
     entrar();
-    const gestao = TestBed.runInInjectionContext(() =>
-      perfilGuard('GESTAO', 'SECRETARIA')({} as never, {} as never),
+    const auth = TestBed.inject(AuthService);
+    const comPermissao = TestBed.runInInjectionContext(() =>
+      permissaoGuard('alunos.ver')({} as never, {} as never),
     );
-    const admin = TestBed.runInInjectionContext(() =>
-      perfilGuard('ADMIN')({} as never, {} as never),
+    const semPermissao = TestBed.runInInjectionContext(() =>
+      permissaoGuard('frequencia.ver')({} as never, {} as never),
     );
 
-    expect(gestao).toBe(true);
-    expect((admin as UrlTree).toString()).toBe('/dashboard');
+    expect(comPermissao).toBe(true);
+    expect((semPermissao as UrlTree).toString()).toBe('/dashboard');
+    expect(auth.pode('frequencia.ver')).toBe(false);
+    auth.limpar();
+    expect(auth.pode('alunos.ver')).toBe(false);
   });
 });
