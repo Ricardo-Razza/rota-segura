@@ -11,6 +11,10 @@ server:
 spring:
   application:
     name: rota-segura-api
+  # Sem leitor de multipart: a foto de cadastro passa intacta pelo repasse ao CORE (RepasseAoCore limita o tamanho).
+  servlet:
+    multipart:
+      enabled: false
   mvc:
     # Erros saem no formato do contrato da API v1 ({"erro":{...}}), pelo GlobalExceptionHandler.
     problemdetails:

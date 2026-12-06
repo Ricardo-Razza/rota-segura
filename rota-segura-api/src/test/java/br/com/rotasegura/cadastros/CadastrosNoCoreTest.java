@@ -6,6 +6,7 @@ import static br.com.rotasegura.auth.web.TokensDoCoreFicticios.jwks;
 import static br.com.rotasegura.auth.web.TokensDoCoreFicticios.novaChave;
 import static br.com.rotasegura.auth.web.TokensDoCoreFicticios.token;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.exactly;
@@ -134,6 +135,31 @@ class CadastrosNoCoreTest {
                     });
         }
         CORE.verify(exactly(0), anyRequestedFor(anyUrl()).withHeader(HttpHeaders.AUTHORIZATION, equalTo(acesso)));
+    }
+
+    @Test
+    void fotoEmMultipartChegaIntactaAoCore() throws Exception {
+        CORE.stubFor(WireMock.post(urlPathEqualTo("/alunos/9/foto")).willReturn(okJson("{\"data\":{\"id\":9}}")));
+        String tipo = "multipart/form-data; boundary=limite-ficticio";
+        String corpo = "--limite-ficticio\r\nContent-Disposition: form-data; name=\"foto\"; filename=\"f.jpg\"\r\n"
+                + "Content-Type: image/jpeg\r\n\r\nbytes-ficticios\r\n--limite-ficticio--\r\n";
+
+        mvc.perform(post("/api/v1/core/alunos/9/foto").header(HttpHeaders.AUTHORIZATION, acesso)
+                        .contentType(tipo).content(corpo))
+                .andExpect(status().isOk());
+
+        CORE.verify(WireMock.postRequestedFor(urlPathEqualTo("/alunos/9/foto"))
+                .withHeader(HttpHeaders.CONTENT_TYPE, containing("boundary=limite-ficticio"))
+                .withRequestBody(equalTo(corpo)));
+    }
+
+    @Test
+    void corpoAcimaDoLimiteNaoSaiDoPainel() throws Exception {
+        mvc.perform(post("/api/v1/core/alunos/9/foto").header(HttpHeaders.AUTHORIZATION, acesso)
+                        .contentType("multipart/form-data; boundary=x").content(new byte[5 * 1024 * 1024 + 1]))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.erro.codigo").value("corpo_grande"));
+        CORE.verify(exactly(0), WireMock.postRequestedFor(urlPathEqualTo("/alunos/9/foto")));
     }
 
     @Test

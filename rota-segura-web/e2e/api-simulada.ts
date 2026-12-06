@@ -232,6 +232,7 @@ const USUARIO = {
     'alunos.dados_sensiveis',
     'alunos.editar',
     'alunos.ver',
+    'escolas.editar',
     'escolas.ver',
     'frequencia.ajustar',
     'frequencia.ver',
@@ -364,7 +365,20 @@ export interface ApiSimulada {
 }
 
 export async function simularApi(page: Page): Promise<ApiSimulada> {
-  const estado = { logado: false, alerta: alertaInicial() };
+  const estado = {
+    logado: false,
+    alerta: alertaInicial(),
+    escolas: [
+      {
+        id: 1,
+        nome: 'Escola Modelo Fictícia',
+        codigo_inep: null,
+        bairro: 'Centro',
+        latitude: null,
+        longitude: null,
+      },
+    ] as Record<string, unknown>[],
+  };
   const chamadas: string[] = [];
 
   const resumo = () => {
@@ -758,6 +772,19 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
       });
     }
     if (caminho === '/relatorios/agendados') return json([]);
+
+    // Repasse ao CORE: cadastro de escolas em memória.
+    if (caminho === '/core/escolas') {
+      if (metodo === 'POST') {
+        const nova = { id: estado.escolas.length + 1, ...(req.postDataJSON() as object) };
+        estado.escolas.push(nova);
+        return json({ data: nova }, 201);
+      }
+      return json({
+        data: estado.escolas,
+        meta: { page: 1, per_page: 15, total: estado.escolas.length },
+      });
+    }
 
     if (caminho.startsWith('/analises/')) {
       chamadas.push(`ANALISE ${caminho}?${url.searchParams.toString()}`);

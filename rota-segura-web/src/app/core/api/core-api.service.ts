@@ -45,6 +45,15 @@ export class CoreApi {
     return this.http.post<{ data: T }>(`${API}/core/${recurso}`, corpo).pipe(map((r) => r?.data));
   }
 
+  /**
+   * Foto de cadastro pelo link assinado que o CORE devolve em `foto_url`. Vai pelo repasse (a CSP não deixa
+   * a imagem vir de outro domínio) e volta como Blob, mostrado por um `blob:` local.
+   */
+  foto(fotoUrl: string): Observable<Blob> {
+    const caminho = fotoUrl.slice(fotoUrl.indexOf('/api/v1/') + '/api/v1/'.length);
+    return this.http.get(`${API}/core/${caminho}`, { ...LEITURA, responseType: 'blob' });
+  }
+
   remover(recurso: string): Observable<void> {
     return this.http.delete<void>(`${API}/core/${recurso}`);
   }
