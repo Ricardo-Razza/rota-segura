@@ -61,6 +61,7 @@ export const SECOES_CADASTROS: Secao[] = [
   { rota: '/cadastros/escolas', rotulo: 'Escolas e turmas', permissao: 'escolas.editar' },
   { rota: '/cadastros/calendario', rotulo: 'Calendário', permissao: 'escolas.editar' },
   { rota: '/cadastros/alunos', rotulo: 'Alunos', permissao: 'alunos.editar' },
+  { rota: '/cadastros/leitores', rotulo: 'Leitores', permissao: 'leitores.gerenciar' },
   { rota: '/cadastros/usuarios', rotulo: 'Usuários', permissao: 'usuarios.gerenciar' },
 ];
 
@@ -265,6 +266,13 @@ export function iniciais(nome: string | null | undefined): string {
     </div>
 
     <main id="conteudo" tabindex="-1" #conteudo>
+      @if (presencaPendente() && !url().startsWith('/cadastros')) {
+        <p class="rs-nota aviso-presenca" role="status">
+          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, presença,
+          jornada e frequência aparecem zeradas; alunos, escolas, veículos e leitores já mostram os
+          dados cadastrados.
+        </p>
+      }
       <router-outlet />
     </main>
 
@@ -272,6 +280,13 @@ export function iniciais(nome: string | null | undefined): string {
     <rs-painel-filtros [opcoes]="opcoes()" [anosLetivos]="anosLetivos" />
   `,
   styles: `
+    .aviso-presenca {
+      margin: 0 0 12px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--info);
+      background: var(--superficie);
+      border-radius: 6px;
+    }
     :host {
       display: flex;
       flex-direction: column;
@@ -644,8 +659,10 @@ export class Shell implements OnDestroy {
   protected readonly anosLetivos = [this.anoAtual, this.anoAtual - 1, this.anoAtual - 2];
   protected readonly opcoes = signal<OpcoesDeFiltro | null>(null);
   protected readonly menuAberto = signal(false);
+  /** Presença ainda não integrada: as telas abrem com os cadastros e um aviso no topo. */
+  protected readonly presencaPendente = signal(false);
 
-  private readonly url = toSignal(
+  protected readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
       map((e) => caminho(e.urlAfterRedirects)),
@@ -715,6 +732,9 @@ export class Shell implements OnDestroy {
       });
       aoLimpar(() => assinatura.unsubscribe());
     });
+    this.api
+      .recursos()
+      .subscribe({ next: (r) => this.presencaPendente.set(r.presenca === false), error: () => {} });
     // Trocar de tela fecha o menu do usuário.
     effect(() => {
       this.url();

@@ -77,6 +77,8 @@ class ContratoCoreTest {
             // OpenAPI: array de string. Real: envio da biometria a cada leitor.
             "AlunoResource.leitores", "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":"
                     + "{\"leitor_id\":{\"type\":\"integer\"},\"enviado\":{\"type\":\"boolean\"}}}}",
+            // OpenAPI: itens sem schema. Real (hml, 2026-12-05): VinculoResponsavelResource.
+            "AlunoResource.responsaveis", "{\"type\":\"array\",\"items\":{\"$ref\":\"" + SCHEMAS + "VinculoResponsavelResource\"}}",
             // OpenAPI: só o id. Real: a turma completa.
             "MatriculaResource.turma", "{\"$ref\":\"" + SCHEMAS + "TurmaResource\"}",
             // OpenAPI: sem tipo. Real: texto ("5º ano").

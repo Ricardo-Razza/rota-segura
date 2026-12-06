@@ -7,13 +7,19 @@ import java.util.List;
 
 /**
  * {@code AlunoResource} do CORE. Na lista vem só {@code matricula_vigente}; no detalhe vêm também {@code matriculas}
- * e {@code leitores} (envio da biometria a cada leitor).
+ * {@code leitores} (envio da biometria a cada leitor) e {@code responsaveis}.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record AlunoCoreDto(Long id, String nome, String situacao, String cpf, String dataNascimento, String fotoUrl,
                            MatriculaCoreDto matriculaVigente, List<MatriculaCoreDto> matriculas,
-                           List<LeitorDoAlunoCoreDto> leitores) {
+                           List<LeitorDoAlunoCoreDto> leitores, List<VinculoResponsavelCoreDto> responsaveis) {
+
+    /** {@code VinculoResponsavelResource}: só vem no detalhe. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record VinculoResponsavelCoreDto(Long responsavelId, String nome) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

@@ -25,7 +25,7 @@ public class RepasseAoCore {
 
     /** Primeiro segmento aceito: só os recursos que as telas usam. */
     private static final Set<String> RECURSOS = Set.of("usuarios", "perfis", "escolas", "turmas", "calendario",
-            "alunos", "matriculas", "responsaveis", "leitores");
+            "alunos", "matriculas", "responsaveis", "leitores", "veiculos");
     private static final Set<HttpMethod> METODOS = Set.of(HttpMethod.GET, HttpMethod.POST, HttpMethod.PATCH,
             HttpMethod.DELETE);
     /** Segmentos só com letras minúsculas, dígitos, hífen e sublinhado: sem "..", sem barra dupla, sem encoding. */
@@ -46,7 +46,7 @@ public class RepasseAoCore {
     public ResponseEntity<byte[]> repassar(Jwt jwt, HttpMethod metodo, String caminho, String consulta, MediaType tipo,
                                            byte[] corpo) {
         if (!PonteDePerfisCore.ehDoCore(jwt)) {
-            throw new AcessoNegadoException("Os cadastros exigem entrar com o login do CORE.", "login_core_necessario");
+            throw new AcessoNegadoException("Sua sessão expirou para os cadastros. Saia e entre de novo.", "login_core_necessario");
         }
         if (!METODOS.contains(metodo) || !aceito(caminho) || (consulta != null && !CONSULTA.matcher(consulta).matches())) {
             throw new RecursoNaoEncontradoException("Rota de cadastro inexistente.", "nao_encontrado");

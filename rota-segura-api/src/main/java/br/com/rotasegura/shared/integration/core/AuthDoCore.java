@@ -2,13 +2,18 @@ package br.com.rotasegura.shared.integration.core;
 
 import br.com.rotasegura.shared.erro.ApiExternaIndisponivelException;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 /**
  * Login de gestão no CORE, chamado pelo BFF com {@code cliente=aplicativo}: o refresh volta no corpo e o painel o
@@ -20,6 +25,7 @@ import org.springframework.web.client.RestClientException;
 public class AuthDoCore {
 
     private static final String RECURSO = "core-auth";
+    private static final Logger log = LoggerFactory.getLogger(AuthDoCore.class);
     /** Validade do token de acesso do CORE quando a resposta não informa (15 min, ver CLAUDE.md). */
     private static final long VALIDADE_PADRAO = 900;
 
@@ -73,21 +79,28 @@ public class AuthDoCore {
         } catch (HttpClientErrorException e) {
             throw e;
         } catch (RestClientException e) {
+            // Sem corpo nem token no log: só o status (ou o tipo da falha de rede).
+            log.warn("Auth do CORE indisponível. motivo={}", e instanceof RestClientResponseException r
+                    ? "status " + r.getStatusCode().value() : e.getClass().getSimpleName());
             throw new ApiExternaIndisponivelException(RECURSO, e);
         }
     }
 
-    // shortcut: o OpenAPI não descreve a resposta de entrar/renovar (só "object"); lê access_token/refresh_token/
-    // expires_in com ou sem envelope "data". Confirmar com o Renan e trocar por record quando o OpenAPI trouxer.
+    // shortcut: o OpenAPI não descreve a resposta de entrar/renovar (só "object"). Formato visto na homologação
+    // (05/12): token_acesso, refresh_token, expira_em_segundos (com ou sem "data"). Trocar por record quando o OpenAPI trouxer.
     private static SessaoCore sessao(JsonNode corpo) {
         JsonNode dados = dados(corpo);
-        String acesso = dados.path("access_token").asText(dados.path("token").asText(null));
+        String acesso = dados.path("token_acesso").asText(null);
         String refresh = dados.path("refresh_token").asText(null);
         if (acesso == null || refresh == null) {
+            // Só os nomes dos campos, para acertar o formato com o CORE; nunca os valores.
+            List<String> campos = new ArrayList<>();
+            dados.fieldNames().forEachRemaining(campos::add);
+            log.warn("Resposta de login do CORE sem token de acesso ou refresh. campos={}", campos);
             throw new ApiExternaIndisponivelException(RECURSO,
                     new IllegalStateException("Resposta de login do CORE sem token de acesso ou refresh."));
         }
-        return new SessaoCore(acesso, dados.path("expires_in").asLong(VALIDADE_PADRAO), refresh);
+        return new SessaoCore(acesso, dados.path("expira_em_segundos").asLong(VALIDADE_PADRAO), refresh);
     }
 
     private static JsonNode dados(JsonNode corpo) {

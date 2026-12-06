@@ -42,7 +42,7 @@ public final class RegrasDeConfiguracao {
 
         private static Ocorrencia ocorrencia(Pendencia p, String janela) {
             String vezes = p.ocorrencias() == 1 ? "1 vez" : p.ocorrencias() + " vezes";
-            String mensagem = "O CORE enviou o valor \"" + p.valor() + "\" em " + p.dominio()
+            String mensagem = "O cadastro enviou o valor \"" + p.valor() + "\" em " + p.dominio()
                     + ", que o painel não conhece (" + vezes + "). Os registros com esse valor estão sendo ignorados"
                     + " até o painel ser atualizado.";
             return new Ocorrencia(TipoAlerta.VALOR_DE_DOMINIO_DESCONHECIDO, Severidade.ATENCAO,

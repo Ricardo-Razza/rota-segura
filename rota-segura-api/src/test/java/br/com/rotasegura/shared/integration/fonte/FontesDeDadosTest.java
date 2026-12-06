@@ -10,6 +10,7 @@ import br.com.rotasegura.dispositivos.integration.DispositivosDaPoc;
 import br.com.rotasegura.dispositivos.integration.DispositivosDoCore;
 import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
 import br.com.rotasegura.presenca.integration.FonteDePresenca;
+import br.com.rotasegura.presenca.integration.PresencaAguardandoCore;
 import br.com.rotasegura.presenca.integration.PresencaDaPoc;
 import br.com.rotasegura.shared.integration.ClienteApiExterna;
 import br.com.rotasegura.shared.integration.core.ClienteCore;
@@ -28,7 +29,7 @@ class FontesDeDadosTest {
 
     @Configuration
     @EnableConfigurationProperties(FontesDeDadosProperties.class)
-    @Import({AlunosDaPoc.class, AlunosDoCore.class, PresencaDaPoc.class, VeiculosDaPoc.class, VeiculosDoCore.class,
+    @Import({AlunosDaPoc.class, AlunosDoCore.class, PresencaDaPoc.class, PresencaAguardandoCore.class, VeiculosDaPoc.class, VeiculosDoCore.class,
             DispositivosDaPoc.class, DispositivosDoCore.class})
     static class Adaptadores {
     }
@@ -75,11 +76,15 @@ class FontesDeDadosTest {
     }
 
     @Test
-    void presencaNoCoreBarraASubidaMesmoComMisturaLiberada() {
-        contexto.withPropertyValues("rota-segura.fonte.presenca=core", "rota-segura.fonte.permitir-mistura=true")
+    void tudoNoCoreSobeComAPresencaAindaIndisponivel() {
+        contexto.withPropertyValues("rota-segura.fonte.alunos=core", "rota-segura.fonte.presenca=core",
+                        "rota-segura.fonte.veiculos=core", "rota-segura.fonte.dispositivos=core")
                 .run(ctx -> {
-                    assertThat(ctx).hasFailed();
-                    assertThat(ctx.getStartupFailure()).rootCause().hasMessageContaining("Etapa 5");
+                    assertThat(ctx).hasNotFailed();
+                    assertThat(ctx.getBean(FontesDeDadosProperties.class).presencaDisponivel()).isFalse();
+                    FonteDePresenca presenca = ctx.getBean(FonteDePresenca.class);
+                    assertThat(presenca).isInstanceOf(PresencaAguardandoCore.class);
+                    assertThat(presenca.listarTodas().valor().itens()).isEmpty();
                 });
     }
 

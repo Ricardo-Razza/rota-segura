@@ -62,8 +62,7 @@ public class AlunosDoCore implements FonteDeAlunos {
     /** O CORE é a fonte oficial do cadastro: não há o que sincronizar. */
     @Override
     public int sincronizar() {
-        throw new RequisicaoInvalidaException("Com os alunos vindo do CORE não há sincronização: o CORE já é a fonte"
-                + " do cadastro.", "sincronizacao_indisponivel");
+        throw new RequisicaoInvalidaException("Os alunos já ficam sempre atualizados: não é preciso sincronizar.", "sincronizacao_indisponivel");
     }
 
     AlunoDto paraPainel(AlunoCoreDto a) {
@@ -71,13 +70,17 @@ public class AlunosDoCore implements FonteDeAlunos {
                 : a.matriculaVigente() != null ? List.of(a.matriculaVigente()) : List.of();
         return new AlunoDto(texto(a.id()), a.nome(), a.cpf(), a.dataNascimento(), null, null, a.fotoUrl(),
                 biometria(a), matriculas.stream().filter(m -> m != null && m.turma() != null)
-                .map(this::matricula).toList());
+                .map(this::matricula).toList(),
+                a.responsaveis() == null ? null : a.responsaveis().stream()
+                        .filter(r -> r != null && r.responsavelId() != null)
+                        .map(r -> new AlunoDto.ResponsavelDoCadastro(r.responsavelId(), r.nome())).toList());
     }
 
     private MatriculaDto matricula(MatriculaCoreDto m) {
         TurmaCoreDto t = m.turma();
         return new MatriculaDto(texto(t.id()), t.descricao(), texto(t.anoLetivo()), nome(t.escola()), turno(t.turno()),
-                t.serie(), t.situacao());
+                t.serie(), t.situacao(), texto(t.escolaId() != null ? t.escolaId()
+                        : t.escola() == null ? null : t.escola().id()));
     }
 
     /** "1" se a biometria já foi enviada a algum leitor; nulo quando o CORE não informou (lista). */

@@ -25,6 +25,7 @@ describe('App', () => {
       'cadastros/escolas',
       'cadastros/calendario',
       'cadastros/alunos',
+      'cadastros/leitores',
       'cadastros/usuarios',
       'escolas',
       'presenca',

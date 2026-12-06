@@ -94,7 +94,7 @@ public class ClienteCore {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
                     .retrieve().body(tipo));
             if (corpo == null || corpo.data() == null) {
-                throw new RecursoNaoEncontradoException("Registro não encontrado no CORE.", "nao_encontrado");
+                throw new RecursoNaoEncontradoException("Registro não encontrado.", "nao_encontrado");
             }
             return corpo.data();
         }));

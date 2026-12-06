@@ -50,6 +50,12 @@ export const routes: Routes = [
           import('./features/cadastros/alunos-cadastro').then((m) => m.AlunosCadastro),
       },
       {
+        path: 'cadastros/leitores',
+        title: 'Leitores faciais · Rota Segura',
+        canActivate: [permissaoGuard('leitores.gerenciar')],
+        loadComponent: () => import('./features/cadastros/leitores').then((m) => m.Leitores),
+      },
+      {
         path: 'cadastros/usuarios',
         title: 'Usuários · Rota Segura',
         canActivate: [permissaoGuard('usuarios.gerenciar')],

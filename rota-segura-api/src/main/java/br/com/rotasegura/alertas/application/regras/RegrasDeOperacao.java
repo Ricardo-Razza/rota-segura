@@ -1,5 +1,6 @@
 package br.com.rotasegura.alertas.application.regras;
 
+import br.com.rotasegura.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.rotasegura.alertas.application.AlertasProperties.Janela;
 import br.com.rotasegura.alertas.application.ContextoAvaliacao;
 import br.com.rotasegura.alertas.application.RegraAlerta;
@@ -62,9 +63,16 @@ public final class RegrasDeOperacao {
     @Component
     public static class LeitorSemLeitura implements RegraAlerta {
 
+        private final FontesDeDadosProperties fontes;
+
+        public LeitorSemLeitura(FontesDeDadosProperties fontes) {
+            this.fontes = fontes;
+        }
+
         @Override
         public List<Ocorrencia> avaliar(ContextoAvaliacao ctx) {
-            if (!ctx.diaLetivo() || ctx.janelaDeRota().isEmpty()) {
+            // Sem a presença, nenhum leitor tem leitura: alertaria todos sem motivo.
+            if (!fontes.presencaDisponivel() || !ctx.diaLetivo() || ctx.janelaDeRota().isEmpty()) {
                 return List.of();
             }
             Janela janela = ctx.janelaDeRota().get();
