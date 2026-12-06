@@ -1,0 +1,43 @@
+name: Contrato com o CORE
+
+# Baixa o OpenAPI atual da homologação do CORE e roda os testes de contrato contra ele.
+# Falha se o CORE mudar (ou remover) um campo, endpoint ou valor de domínio que o painel usa.
+# Roda também todo dia útil, para pegar mudanças do CORE mesmo sem commit no painel.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 11 * * 1-5' # 08:00 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contrato:
+    name: Contrato com a homologação do CORE
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Baixar o OpenAPI atual da homologação
+        run: node ferramentas/atualizar-openapi-core.mjs
+      - name: Mudanças em relação à cópia versionada
+        run: |
+          if git diff --quiet -- docs/core-openapi.json; then
+            echo "OpenAPI igual à cópia em docs/core-openapi.json."
+          else
+            echo "::notice::O OpenAPI do CORE mudou desde a cópia versionada. Atualize docs/core-openapi.json."
+            git diff --stat -- docs/core-openapi.json
+          fi
+      - name: Testes de contrato
+        working-directory: rota-segura-api
+        run: ./mvnw -B test -Dtest='ContratoCoreTest,DominiosDoCoreTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true

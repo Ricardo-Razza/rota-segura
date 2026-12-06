@@ -2,7 +2,7 @@ package br.com.rotasegura.alunos.application;
 
 import br.com.rotasegura.alunos.domain.SincronizacaoAlunos;
 import br.com.rotasegura.alunos.domain.SincronizacaoAlunosRepository;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.auth.application.AuditoriaService;
 import br.com.rotasegura.auth.application.EscopoService;
 import br.com.rotasegura.auth.domain.AcaoAuditoria;
@@ -24,14 +24,14 @@ public class SincronizacaoAlunosService {
 
     private static final Logger LOG = LoggerFactory.getLogger(SincronizacaoAlunosService.class);
 
-    private final AlunosClient alunos;
+    private final FonteDeAlunos alunos;
     private final SincronizacaoAlunosRepository execucoes;
     private final EscopoService escopo;
     private final AuditoriaService auditoria;
     private final Clock relogio;
     private final AtomicBoolean emAndamento = new AtomicBoolean(false);
 
-    public SincronizacaoAlunosService(AlunosClient alunos, SincronizacaoAlunosRepository execucoes,
+    public SincronizacaoAlunosService(FonteDeAlunos alunos, SincronizacaoAlunosRepository execucoes,
                                       EscopoService escopo, AuditoriaService auditoria, Clock relogio) {
         this.alunos = alunos;
         this.execucoes = execucoes;

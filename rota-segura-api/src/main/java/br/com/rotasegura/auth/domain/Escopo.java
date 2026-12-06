@@ -9,11 +9,16 @@ import java.util.function.Function;
  * O que o usuário autenticado pode ver.
  * ADMIN, GESTAO e SECRETARIA veem tudo; DIRETOR só suas escolas; MONITOR só seus veículos.
  */
-public record Escopo(Long usuarioId, Perfil perfil, Set<Long> escolas, Set<Long> veiculos) {
+/** @param monitorPorEscola monitor vindo do CORE (ponte de perfis), que liga o monitor a escolas, não a veículos */
+public record Escopo(Long usuarioId, Perfil perfil, Set<Long> escolas, Set<Long> veiculos, boolean monitorPorEscola) {
 
     public Escopo {
         escolas = escolas == null ? Set.of() : Set.copyOf(escolas);
         veiculos = veiculos == null ? Set.of() : Set.copyOf(veiculos);
+    }
+
+    public Escopo(Long usuarioId, Perfil perfil, Set<Long> escolas, Set<Long> veiculos) {
+        this(usuarioId, perfil, escolas, veiculos, false);
     }
 
     /** Escopo das tarefas em segundo plano (avaliação de alertas, tempo real): vê tudo, sem usuário. */
@@ -25,14 +30,19 @@ public record Escopo(Long usuarioId, Perfil perfil, Set<Long> escolas, Set<Long>
         if (perfil.escopoGlobal()) {
             return true;
         }
-        return perfil == Perfil.DIRETOR && escolaId != null && escolas.contains(escolaId);
+        return (perfil == Perfil.DIRETOR || porEscola()) && escolaId != null && escolas.contains(escolaId);
     }
 
     public boolean podeVerVeiculo(Long veiculoId) {
         if (perfil.escopoGlobal()) {
             return true;
         }
-        return perfil == Perfil.MONITOR && veiculoId != null && veiculos.contains(veiculoId);
+        return perfil == Perfil.MONITOR && !porEscola() && veiculoId != null && veiculos.contains(veiculoId);
+    }
+
+    /** Monitor do CORE: restrito às escolas, como o diretor, e sem veículo avulso. */
+    private boolean porEscola() {
+        return perfil == Perfil.MONITOR && monitorPorEscola;
     }
 
     /**
@@ -44,7 +54,7 @@ public record Escopo(Long usuarioId, Perfil perfil, Set<Long> escolas, Set<Long>
             return List.copyOf(itens);
         }
         return itens.stream()
-                .filter(item -> perfil == Perfil.DIRETOR
+                .filter(item -> perfil == Perfil.DIRETOR || porEscola()
                         ? podeVerEscola(escolaDe.apply(item))
                         : podeVerVeiculo(veiculoDe.apply(item)))
                 .toList();

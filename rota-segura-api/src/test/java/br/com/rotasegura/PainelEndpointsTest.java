@@ -13,14 +13,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.alunos.integration.MatriculaDto;
 import br.com.rotasegura.auth.domain.AcaoAuditoria;
 import br.com.rotasegura.auth.domain.RegistroAuditoria;
 import br.com.rotasegura.auth.domain.RegistroAuditoriaRepository;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
-import br.com.rotasegura.presenca.integration.PresencaClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
+import br.com.rotasegura.presenca.integration.CalendarioEscolar;
+import br.com.rotasegura.presenca.integration.FonteDePresenca;
 import br.com.rotasegura.presenca.integration.PresencaDto;
 import br.com.rotasegura.responsaveis.integration.ResponsaveisClient;
 import br.com.rotasegura.shared.erro.ApiExternaIndisponivelException;
@@ -33,6 +34,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,13 +69,16 @@ class PainelEndpointsTest {
     PontoRastroSalvoRepository trajetos;
 
     @MockitoBean
-    AlunosClient alunos;
+    FonteDeAlunos alunos;
     @MockitoBean
-    DispositivosClient dispositivos;
+    FonteDeDispositivos dispositivos;
     @MockitoBean
-    PresencaClient presencas;
+    FonteDePresenca presencas;
     @MockitoBean
     ResponsaveisClient responsaveis;
+    /** Sem calendário gerado (Optional vazio) vale segunda a sexta, salvo onde o teste diz outra coisa. */
+    @MockitoBean
+    CalendarioEscolar calendarioEscolar;
 
     @BeforeEach
     void apiExternaFicticia() {
@@ -89,6 +95,14 @@ class PainelEndpointsTest {
                 presenca("2", "101", DIA + " 07:25:00", "21"),
                 presenca("3", "102", DIA + " 07:05:00", "12"),
                 presenca("4", "102", DIA + " 07:40:00", "22"))));
+    }
+
+    /** Nos testes o CORE aponta para uma porta fechada: o card do front recebe o erro no formato do contrato. */
+    @Test
+    void situacaoDoCoreForaDoArViraFonteIndisponivel() throws Exception {
+        mvc.perform(get("/api/v1/sistema/core").with(perfil("MONITOR")))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.erro.codigo").value("fonte_indisponivel"));
     }
 
     @Test
@@ -108,7 +122,7 @@ class PainelEndpointsTest {
                 .andExpect(jsonPath("$.jornadas.itens[*].aluno.id", contains(101)));
         mvc.perform(get("/api/v1/jornadas").param("data", DIA).param("escolaId", "60").with(diretorDa(50)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.type").value("urn:rota-segura:erro:acesso-negado"));
+                .andExpect(jsonPath("$.erro.codigo").value("acesso_negado"));
     }
 
     @Test
@@ -146,7 +160,7 @@ class PainelEndpointsTest {
         mvc.perform(get("/api/v1/alunos/101/jornadas").param("inicio", "2026-01-01").param("fim", DIA)
                         .with(perfil("GESTAO")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.type").value("urn:rota-segura:erro:requisicao-invalida"));
+                .andExpect(jsonPath("$.erro.codigo").value("requisicao_invalida"));
     }
 
     @Test
@@ -162,7 +176,11 @@ class PainelEndpointsTest {
     }
 
     @Test
-    void historicoDoAlunoPulaFeriadoNacional() throws Exception {
+    void historicoDoAlunoPulaFeriadoDoCalendarioEscolar() throws Exception {
+        // 21/04 (terça) é feriado: o calendário do CORE não o traz como dia que cobra presença.
+        when(calendarioEscolar.diasLetivos(2026)).thenReturn(Optional.of(Set.of(
+                LocalDate.parse("2026-04-20"), LocalDate.parse("2026-04-22"))));
+
         mvc.perform(get("/api/v1/alunos/101/jornadas").param("inicio", "2026-04-20").param("fim", "2026-04-22")
                         .with(perfil("GESTAO")))
                 .andExpect(status().isOk())
@@ -309,10 +327,11 @@ class PainelEndpointsTest {
     }
 
     @Test
-    void paginaForaDoLimiteViraProblemDetail() throws Exception {
+    void paginaForaDoLimiteViraErroNoFormatoDoContrato() throws Exception {
         mvc.perform(get("/api/v1/jornadas").param("data", DIA).param("tamanho", "500").with(perfil("GESTAO")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.erro.codigo").value("requisicao_invalida"))
+                .andExpect(jsonPath("$.erro.mensagem").isNotEmpty());
     }
 
     @Test

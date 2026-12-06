@@ -6,11 +6,13 @@ import br.com.rotasegura.shared.integration.PaginaApi;
 import br.com.rotasegura.shared.integration.Recurso;
 import br.com.rotasegura.shared.integration.ResultadoCache;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** Leitores faciais na API externa (somente GET). */
+/** Leitores faciais na API da PoC (somente GET), usada com rota-segura.fonte.dispositivos=poc. */
 @Component
-public class DispositivosClient {
+@ConditionalOnProperty(prefix = "rota-segura.fonte", name = "dispositivos", havingValue = "poc", matchIfMissing = true)
+public class DispositivosDaPoc implements FonteDeDispositivos {
 
     static final String CAMINHO = "/api/dispositivos_faciais";
     private static final ParameterizedTypeReference<PaginaApi<DispositivoFacialDto>> PAGINA =
@@ -19,7 +21,7 @@ public class DispositivosClient {
 
     private final ClienteApiExterna api;
 
-    public DispositivosClient(ClienteApiExterna api) {
+    public DispositivosDaPoc(ClienteApiExterna api) {
         this.api = api;
     }
 
@@ -27,6 +29,7 @@ public class DispositivosClient {
         return api.pagina(Recurso.DISPOSITIVOS, CAMINHO, pagina, PAGINA);
     }
 
+    @Override
     public ResultadoCache<ColecaoPaginada<DispositivoFacialDto>> listarTodos() {
         return api.todas(Recurso.DISPOSITIVOS, CAMINHO, PAGINA);
     }

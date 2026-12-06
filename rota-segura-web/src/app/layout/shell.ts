@@ -33,6 +33,8 @@ interface Destino {
   icone: NomeIcone;
   /** Outras rotas que contam como "dentro" deste destino (para marcar o menu). */
   inclui?: string[];
+  /** Permissão do CORE que mostra o destino (a mesma do guard da rota). Sem ela, sempre aparece. */
+  permissao?: string;
 }
 
 interface ChipDeFiltro {
@@ -43,18 +45,31 @@ interface ChipDeFiltro {
 /** Destinos principais. Agora reúne Resumo, Jornada e Presença; Frota reúne veículos e leitores. */
 export const DESTINOS: Destino[] = [
   { rota: '/dashboard', rotulo: 'Agora', icone: 'agora', inclui: ['/jornada', '/presenca'] },
-  { rota: '/escolas', rotulo: 'Escolas', icone: 'escola' },
-  { rota: '/veiculos', rotulo: 'Frota', icone: 'onibus' },
-  { rota: '/alunos', rotulo: 'Alunos', icone: 'aluno' },
-  { rota: '/analises', rotulo: 'Análises', icone: 'grafico' },
-  { rota: '/relatorios', rotulo: 'Relatórios', icone: 'documento' },
+  { rota: '/escolas', rotulo: 'Escolas', icone: 'escola', permissao: 'escolas.ver' },
+  { rota: '/veiculos', rotulo: 'Frota', icone: 'onibus', permissao: 'transporte.ver' },
+  { rota: '/alunos', rotulo: 'Alunos', icone: 'aluno', permissao: 'alunos.ver' },
+  { rota: '/analises', rotulo: 'Análises', icone: 'grafico', permissao: 'frequencia.ver' },
+  { rota: '/relatorios', rotulo: 'Relatórios', icone: 'documento', permissao: 'frequencia.ver' },
+  // Aparece se o usuário puder alguma seção; o link vai para a primeira que ele pode (ver destinos).
+  { rota: '/cadastros', rotulo: 'Cadastros', icone: 'pasta' },
+];
+
+type Secao = { rota: string; rotulo: string; permissao?: string };
+
+/** Subnavegação de "Cadastros" (telas sobre o CORE; exigem o login do CORE). */
+export const SECOES_CADASTROS: Secao[] = [
+  { rota: '/cadastros/escolas', rotulo: 'Escolas e turmas', permissao: 'escolas.editar' },
+  { rota: '/cadastros/calendario', rotulo: 'Calendário', permissao: 'escolas.editar' },
+  { rota: '/cadastros/alunos', rotulo: 'Alunos', permissao: 'alunos.editar' },
+  { rota: '/cadastros/leitores', rotulo: 'Leitores', permissao: 'leitores.gerenciar' },
+  { rota: '/cadastros/usuarios', rotulo: 'Usuários', permissao: 'usuarios.gerenciar' },
 ];
 
 /** Subnavegação de "Agora". */
-export const SECOES_AGORA = [
+export const SECOES_AGORA: Secao[] = [
   { rota: '/dashboard', rotulo: 'Resumo' },
-  { rota: '/jornada', rotulo: 'Jornada' },
-  { rota: '/presenca', rotulo: 'Presença' },
+  { rota: '/jornada', rotulo: 'Jornada', permissao: 'frequencia.ver' },
+  { rota: '/presenca', rotulo: 'Presença', permissao: 'frequencia.ver' },
 ];
 
 function caminho(url: string): string {
@@ -102,7 +117,7 @@ export function iniciais(nome: string | null | undefined): string {
       </a>
 
       <nav class="nav" aria-label="Menu principal">
-        @for (d of destinos; track d.rota) {
+        @for (d of destinos(); track d.rota) {
           <a
             [routerLink]="d.rota"
             queryParamsHandling="preserve"
@@ -193,14 +208,16 @@ export function iniciais(nome: string | null | undefined): string {
                 <rs-icone [nome]="alertas.som() ? 'som' : 'mudo'" />
                 Som em alerta crítico: {{ alertas.som() ? 'ligado' : 'desligado' }}
               </button>
-              <a
-                role="menuitem"
-                routerLink="/operacao"
-                queryParamsHandling="preserve"
-                (click)="fecharMenu()"
-              >
-                <rs-icone nome="tv" /> Modo TV
-              </a>
+              @if (auth.pode('operacao.ver')) {
+                <a
+                  role="menuitem"
+                  routerLink="/operacao"
+                  queryParamsHandling="preserve"
+                  (click)="fecharMenu()"
+                >
+                  <rs-icone nome="tv" /> Modo TV
+                </a>
+              }
               <button type="button" role="menuitem" class="sair" (click)="sair()">
                 <rs-icone nome="sair" /> Sair
               </button>
@@ -212,10 +229,10 @@ export function iniciais(nome: string | null | undefined): string {
 
     <!-- Sempre presente (some com :empty) para o ResizeObserver medir o espaço acima do conteúdo. -->
     <div class="contexto" #contexto>
-      @if (secaoAgora() || chips().length) {
-        @if (secaoAgora()) {
-          <nav class="rs-pilulas" aria-label="Seções de Agora">
-            @for (s of secoesAgora; track s.rota) {
+      @if (secoes() || chips().length) {
+        @if (secoes(); as grupo) {
+          <nav class="rs-pilulas" [attr.aria-label]="grupo.rotulo">
+            @for (s of grupo.itens; track s.rota) {
               <a
                 [routerLink]="s.rota"
                 queryParamsHandling="preserve"
@@ -249,6 +266,13 @@ export function iniciais(nome: string | null | undefined): string {
     </div>
 
     <main id="conteudo" tabindex="-1" #conteudo>
+      @if (presencaPendente() && !url().startsWith('/cadastros')) {
+        <p class="rs-nota aviso-presenca" role="status">
+          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, presença,
+          jornada e frequência aparecem zeradas; alunos, escolas, veículos e leitores já mostram os
+          dados cadastrados.
+        </p>
+      }
       <router-outlet />
     </main>
 
@@ -256,6 +280,13 @@ export function iniciais(nome: string | null | undefined): string {
     <rs-painel-filtros [opcoes]="opcoes()" [anosLetivos]="anosLetivos" />
   `,
   styles: `
+    .aviso-presenca {
+      margin: 0 0 12px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--info);
+      background: var(--superficie);
+      border-radius: 6px;
+    }
     :host {
       display: flex;
       flex-direction: column;
@@ -320,6 +351,9 @@ export function iniciais(nome: string | null | undefined): string {
       gap: 4px;
       flex: 1;
       min-width: 0;
+      /* Com muitos destinos em tela estreita, rola em vez de cortar o último. */
+      overflow-x: auto;
+      scrollbar-width: none;
     }
     .nav a {
       display: inline-flex;
@@ -599,24 +633,41 @@ export class Shell implements OnDestroy {
   private readonly api = inject(PainelApi);
   private readonly host = inject(ElementRef<HTMLElement>);
 
-  protected readonly destinos = DESTINOS;
-  protected readonly secoesAgora = SECOES_AGORA;
+  private readonly permitidas = (secoes: Secao[]) =>
+    secoes.filter((s) => !s.permissao || this.auth.pode(s.permissao));
+  protected readonly destinos = computed(() =>
+    DESTINOS.filter((d) => !d.permissao || this.auth.pode(d.permissao)).flatMap((d) => {
+      if (d.rota !== '/cadastros') {
+        return [d];
+      }
+      const primeira = this.permitidas(SECOES_CADASTROS)[0];
+      return primeira ? [{ ...d, rota: primeira.rota, inclui: ['/cadastros'] }] : [];
+    }),
+  );
+  /** Abas da área atual (Agora ou Cadastros), só as que o usuário pode. */
+  protected readonly secoes = computed(() => {
+    const url = this.url();
+    if (url.startsWith('/cadastros')) {
+      return { rotulo: 'Seções de Cadastros', itens: this.permitidas(SECOES_CADASTROS) };
+    }
+    return SECOES_AGORA.some((s) => url.startsWith(s.rota))
+      ? { rotulo: 'Seções de Agora', itens: this.permitidas(SECOES_AGORA) }
+      : null;
+  });
 
   private readonly anoAtual = new Date().getFullYear();
   protected readonly anosLetivos = [this.anoAtual, this.anoAtual - 1, this.anoAtual - 2];
   protected readonly opcoes = signal<OpcoesDeFiltro | null>(null);
   protected readonly menuAberto = signal(false);
+  /** Presença ainda não integrada: as telas abrem com os cadastros e um aviso no topo. */
+  protected readonly presencaPendente = signal(false);
 
-  private readonly url = toSignal(
+  protected readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
       map((e) => caminho(e.urlAfterRedirects)),
     ),
     { initialValue: caminho(this.router.url) },
-  );
-
-  protected readonly secaoAgora = computed(() =>
-    SECOES_AGORA.some((s) => this.url().startsWith(s.rota)),
   );
 
   protected readonly perfil = computed(() => {
@@ -681,6 +732,9 @@ export class Shell implements OnDestroy {
       });
       aoLimpar(() => assinatura.unsubscribe());
     });
+    this.api
+      .recursos()
+      .subscribe({ next: (r) => this.presencaPendente.set(r.presenca === false), error: () => {} });
     // Trocar de tela fecha o menu do usuário.
     effect(() => {
       this.url();

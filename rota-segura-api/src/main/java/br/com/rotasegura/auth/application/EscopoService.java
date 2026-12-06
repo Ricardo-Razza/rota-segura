@@ -27,7 +27,18 @@ public class EscopoService {
         if (!(autenticacao instanceof JwtAuthenticationToken token)) {
             throw new AcessoNegadoException("Usuário não autenticado.");
         }
-        Jwt jwt = token.getToken();
+        return de(token.getToken());
+    }
+
+    /** Escopo de um token já validado (o da requisição ou o recém-emitido pelo CORE no login). */
+    public static Escopo de(Jwt jwt) {
+        if (PonteDePerfisCore.ehDoCore(jwt)) {
+            // Token do CORE: perfil pela ponte e escolas do token. O CORE não liga usuário a veículo.
+            Perfil perfil = PonteDePerfisCore.perfil(jwt)
+                    .orElseThrow(() -> new AcessoNegadoException("Seu perfil não dá acesso ao painel."));
+            return new Escopo(Long.valueOf(jwt.getSubject()), perfil, ids(jwt, PonteDePerfisCore.CLAIM_ESCOLAS),
+                    Set.of(), true);
+        }
         return new Escopo(
                 Long.valueOf(jwt.getSubject()),
                 Perfil.valueOf(jwt.getClaimAsString(TokenService.CLAIM_PERFIL)),

@@ -5,14 +5,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.alunos.integration.MatriculaDto;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
 import br.com.rotasegura.jornada.domain.EstadoJornada;
 import br.com.rotasegura.jornada.domain.JornadaDoDia;
 import br.com.rotasegura.jornada.domain.TipoDivergencia;
-import br.com.rotasegura.presenca.integration.PresencaClient;
+import br.com.rotasegura.presenca.integration.FonteDePresenca;
 import br.com.rotasegura.presenca.integration.PresencaDto;
 import br.com.rotasegura.shared.integration.ColecaoPaginada;
 import br.com.rotasegura.shared.integration.ResultadoCache;
@@ -35,9 +35,9 @@ class JornadaServiceTest {
     private static final LocalDate DIA = LocalDate.of(2026, 3, 10);
     private static final Instant OBTIDO = Instant.parse("2026-03-10T10:00:00Z");
 
-    private final AlunosClient alunos = mock(AlunosClient.class);
-    private final DispositivosClient dispositivos = mock(DispositivosClient.class);
-    private final PresencaClient presencas = mock(PresencaClient.class);
+    private final FonteDeAlunos alunos = mock(FonteDeAlunos.class);
+    private final FonteDeDispositivos dispositivos = mock(FonteDeDispositivos.class);
+    private final FonteDePresenca presencas = mock(FonteDePresenca.class);
     private final JornadaProperties propriedades = new JornadaProperties(ZONA, Duration.ofMinutes(40),
             Duration.ofMinutes(2), LocalTime.NOON, Map.of("Vespertino", LocalTime.of(17, 0)),
             new JornadaProperties.TiposLeitor(List.of("1"), List.of("2")));

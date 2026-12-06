@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { ToastService } from '../toast/toast.service';
-import { autenticadoGuard, perfilGuard } from './auth.guards';
+import { autenticadoGuard, permissaoGuard } from './auth.guards';
 import { authInterceptor } from './auth.interceptor';
 import { RespostaToken } from './auth.models';
 import { AuthService } from './auth.service';
@@ -26,6 +26,7 @@ function resposta(
       veiculos: [],
       podeRevelarContato: true,
       podeVerIndicadoresSensiveis: true,
+      permissoes: ['alunos.ver', 'escolas.ver', 'transporte.ver'],
     },
   };
 }
@@ -130,14 +131,14 @@ describe('autenticação no frontend', () => {
     expect(navegar).toHaveBeenCalledWith(['/login']);
   });
 
-  it('erro de API vira toast com o detalhe do ProblemDetail', () => {
+  it('erro de API vira toast com a mensagem do formato do contrato', () => {
     entrar();
     http.get('/api/v1/veiculos').subscribe({ error: () => undefined });
 
     backend
       .expectOne('/api/v1/veiculos')
       .flush(
-        { title: 'Fonte de dados indisponível', detail: 'A fonte de dados está indisponível.' },
+        { erro: { codigo: 'fonte_indisponivel', mensagem: 'A fonte de dados está indisponível.' } },
         { status: 503, statusText: 'x' },
       );
 
@@ -153,7 +154,10 @@ describe('autenticação no frontend', () => {
     auth.login('usuario.teste', 'errada').subscribe({ error: () => undefined });
     backend
       .expectOne('/api/v1/auth/login')
-      .flush({ detail: 'Login ou senha inválidos.' }, { status: 401, statusText: 'x' });
+      .flush(
+        { erro: { codigo: 'credenciais_invalidas', mensagem: 'Login ou senha inválidos.' } },
+        { status: 401, statusText: 'x' },
+      );
 
     expect(toasts.toasts().map((t) => t.mensagem)).toEqual([
       'Sem conexão com o servidor. Verifique sua rede e tente de novo.',
@@ -190,16 +194,20 @@ describe('autenticação no frontend', () => {
     );
   });
 
-  it('guarda de perfil só deixa passar os perfis autorizados', () => {
+  it('sem frequencia.ver a rota não abre nem pela URL; com a permissão, abre', () => {
     entrar();
-    const gestao = TestBed.runInInjectionContext(() =>
-      perfilGuard('GESTAO', 'SECRETARIA')({} as never, {} as never),
+    const auth = TestBed.inject(AuthService);
+    const comPermissao = TestBed.runInInjectionContext(() =>
+      permissaoGuard('alunos.ver')({} as never, {} as never),
     );
-    const admin = TestBed.runInInjectionContext(() =>
-      perfilGuard('ADMIN')({} as never, {} as never),
+    const semPermissao = TestBed.runInInjectionContext(() =>
+      permissaoGuard('frequencia.ver')({} as never, {} as never),
     );
 
-    expect(gestao).toBe(true);
-    expect((admin as UrlTree).toString()).toBe('/dashboard');
+    expect(comPermissao).toBe(true);
+    expect((semPermissao as UrlTree).toString()).toBe('/dashboard');
+    expect(auth.pode('frequencia.ver')).toBe(false);
+    auth.limpar();
+    expect(auth.pode('alunos.ver')).toBe(false);
   });
 });

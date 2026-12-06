@@ -27,7 +27,7 @@ import { Icone } from '../../shared/ui/icone';
           (submit)="entrar($event, login.value, senha.value)"
           novalidate
         >
-          <label for="login">Login</label>
+          <label for="login">E-mail ou login</label>
           <input
             #login
             id="login"

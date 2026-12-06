@@ -4,7 +4,7 @@ import br.com.rotasegura.auth.application.AuditoriaService;
 import br.com.rotasegura.auth.application.EscopoService;
 import br.com.rotasegura.auth.domain.AcaoAuditoria;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
 import br.com.rotasegura.jornada.application.JornadaService;
 import br.com.rotasegura.jornada.application.JornadaService.Base;
 import br.com.rotasegura.jornada.domain.JornadaDoDia;
@@ -29,7 +29,7 @@ import br.com.rotasegura.veiculos.domain.PrevisaoPorTrajeto;
 import br.com.rotasegura.veiculos.domain.PrevisaoPorTrajeto.Previsao;
 import br.com.rotasegura.veiculos.domain.RastroDoDia.Cerca;
 import br.com.rotasegura.veiculos.domain.RastroDoDia.PontoRastro;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.LocalDate;
@@ -65,8 +65,8 @@ public class HistoricoDeRotasService {
     private final PontoRastroSalvoRepository salvos;
     private final JornadaService jornadas;
     private final CalendarioLetivo calendario;
-    private final DispositivosClient dispositivos;
-    private final VeiculosClient veiculos;
+    private final FonteDeDispositivos dispositivos;
+    private final FonteDeVeiculos veiculos;
     private final EscopoService escopo;
     private final AuditoriaService auditoria;
     private final RastreamentoProperties rastreamento;
@@ -76,8 +76,8 @@ public class HistoricoDeRotasService {
     private final Cache<LocalDate, Map<Long, List<Embarque>>> embarquesAnteriores;
 
     public HistoricoDeRotasService(PontoRastroSalvoRepository salvos, JornadaService jornadas,
-                                   CalendarioLetivo calendario, DispositivosClient dispositivos,
-                                   VeiculosClient veiculos, EscopoService escopo, AuditoriaService auditoria,
+                                   CalendarioLetivo calendario, FonteDeDispositivos dispositivos,
+                                   FonteDeVeiculos veiculos, EscopoService escopo, AuditoriaService auditoria,
                                    RastreamentoProperties rastreamento, RotasProperties propriedades) {
         this.salvos = salvos;
         this.jornadas = jornadas;

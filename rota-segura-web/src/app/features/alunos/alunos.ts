@@ -260,9 +260,7 @@ export class Alunos {
 
   protected readonly itens = this.paginas.asReadonly();
   protected readonly total = this.totalServidor.asReadonly();
-  protected readonly podeSincronizar = computed(() =>
-    ['ADMIN', 'GESTAO', 'SECRETARIA'].includes(this.auth.usuario()?.perfil ?? ''),
-  );
+  protected readonly podeSincronizar = computed(() => this.auth.pode('alunos.editar'));
   protected readonly turnos = computed(() =>
     [
       ...new Set(

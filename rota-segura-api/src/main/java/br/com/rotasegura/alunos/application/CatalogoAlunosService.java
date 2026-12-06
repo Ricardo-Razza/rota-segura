@@ -66,7 +66,10 @@ public class CatalogoAlunosService {
                 matricula == null ? null : matricula.escolaTurmaTurnoDescricao(),
                 ano,
                 matricula == null ? null : matricula.escolaTurmaEscolaNome(),
-                vinculo.escolaId(), vinculo.veiculoId(), biometria(aluno.registradoDispositivo()));
+                // A escola da matrícula (CORE) vale mais que a deduzida das leituras.
+                matricula != null && matricula.escolaTurmaEscolaId() != null
+                        ? Conversoes.paraLong(matricula.escolaTurmaEscolaId()) : vinculo.escolaId(),
+                vinculo.veiculoId(), biometria(aluno.registradoDispositivo()));
     }
 
     static Boolean biometria(String registradoDispositivo) {

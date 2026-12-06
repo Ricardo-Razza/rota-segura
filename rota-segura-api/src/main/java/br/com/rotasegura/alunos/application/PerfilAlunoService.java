@@ -1,7 +1,7 @@
 package br.com.rotasegura.alunos.application;
 
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.auth.application.AuditoriaService;
 import br.com.rotasegura.auth.domain.AcaoAuditoria;
 import br.com.rotasegura.jornada.application.JornadaService;
@@ -18,12 +18,12 @@ import org.springframework.stereotype.Service;
 
 /**
  * Perfil do aluno. Todo acesso passa pelo escopo e fica na auditoria (quem, quando, id do aluno, IP).
- * Não devolve CPF, data de nascimento, endereço nem a imagem.
+ * Não devolve CPF, data de nascimento nem endereço; a foto só como o link temporário do CORE.
  */
 @Service
 public class PerfilAlunoService {
 
-    private final AlunosClient alunos;
+    private final FonteDeAlunos alunos;
     private final CatalogoAlunosService catalogo;
     private final JornadaService jornadas;
     private final JornadasPainelService painel;
@@ -31,7 +31,7 @@ public class PerfilAlunoService {
     private final VinculosResponsaveisService responsaveis;
     private final AuditoriaService auditoria;
 
-    public PerfilAlunoService(AlunosClient alunos, CatalogoAlunosService catalogo, JornadaService jornadas,
+    public PerfilAlunoService(FonteDeAlunos alunos, CatalogoAlunosService catalogo, JornadaService jornadas,
                               JornadasPainelService painel, LeiturasDaApi leiturasDaApi,
                               VinculosResponsaveisService responsaveis, AuditoriaService auditoria) {
         this.alunos = alunos;
@@ -53,13 +53,27 @@ public class PerfilAlunoService {
         AlunoResumo resumo = catalogo.resumir(alunoId, cadastro.valor(), hoje.getYear(), vinculo);
         JornadaDoDia jornadaHoje = jornadas.doAluno(alunoId, hoje);
 
-        Indice indice = responsaveis.atual();
-        List<ResponsavelDoAluno> doAluno = indice.doAluno(alunoId).stream()
-                .map(r -> new ResponsavelDoAluno(r.id(), r.nome(), null, false))
-                .toList();
-        return new PerfilAluno(resumo, jornadaHoje, doAluno,
-                new SituacaoResponsaveis(indice.pronto(), indice.completo()),
+        List<ResponsavelDoAluno> doAluno;
+        SituacaoResponsaveis situacao;
+        if (cadastro.valor().responsaveis() != null) {
+            // O detalhe do CORE já traz os vínculos: não depende do índice.
+            doAluno = cadastro.valor().responsaveis().stream()
+                    .map(r -> new ResponsavelDoAluno(r.id(), r.nome(), null, false)).toList();
+            situacao = new SituacaoResponsaveis(true, true);
+        } else {
+            Indice indice = responsaveis.atual();
+            doAluno = indice.doAluno(alunoId).stream()
+                    .map(r -> new ResponsavelDoAluno(r.id(), r.nome(), null, false))
+                    .toList();
+            situacao = new SituacaoResponsaveis(indice.pronto(), indice.completo());
+        }
+        return new PerfilAluno(resumo, jornadaHoje, doAluno, situacao, linkDaFoto(cadastro.valor().imagem()),
                 cadastro.desatualizado());
+    }
+
+    /** Só o link assinado do CORE: o campo {@code imagem} da PoC pode trazer outra coisa (até base64). */
+    static String linkDaFoto(String imagem) {
+        return imagem != null && imagem.startsWith("http") && imagem.contains("/api/v1/alunos/") ? imagem : null;
     }
 
     /**
@@ -76,8 +90,12 @@ public class PerfilAlunoService {
     public record SituacaoResponsaveis(boolean pronto, boolean completo) {
     }
 
+    /**
+     * @param fotoUrl link temporário da foto ({@code foto_url} do CORE, que só manda a quem pode ver); nulo sem foto
+     *                ou na PoC
+     */
     public record PerfilAluno(AlunoResumo aluno, JornadaDoDia jornadaHoje, List<ResponsavelDoAluno> responsaveis,
-                              SituacaoResponsaveis situacaoResponsaveis, boolean desatualizado) {
+                              SituacaoResponsaveis situacaoResponsaveis, String fotoUrl, boolean desatualizado) {
 
         public PerfilAluno {
             responsaveis = List.copyOf(responsaveis);

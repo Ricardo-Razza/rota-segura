@@ -30,6 +30,7 @@ import {
   ResumoAlertas,
   ResumoDashboard,
   SaudeDosLeitores,
+  SituacaoDoCore,
   StatusAlerta,
   StatusDosVeiculos,
   TipoPendencia,
@@ -123,6 +124,16 @@ export class PainelApi {
   /** Onde o aluno embarcou e chegou no dia. Só ids e data vão na URL; a consulta é auditada. */
   locaisDaJornada(alunoId: number, data: string): Observable<LocaisDoDia> {
     return this.http.get<LocaisDoDia>(`${API}/alunos/${alunoId}/jornadas/${data}/locais`, LEITURA);
+  }
+
+  /** Situação da API v1 do CORE, lida pelo BFF. Erro fica no card (sem toast). */
+  /** O que o painel consegue mostrar agora (presença disponível ou ainda não). */
+  recursos(): Observable<{ presenca: boolean }> {
+    return this.http.get<{ presenca: boolean }>(`${API}/sistema/recursos`, LEITURA);
+  }
+
+  situacaoCore(): Observable<SituacaoDoCore> {
+    return this.http.get<SituacaoDoCore>(`${API}/sistema/core`, LEITURA);
   }
 
   leitores(filtros: Parametros): Observable<SaudeDosLeitores> {

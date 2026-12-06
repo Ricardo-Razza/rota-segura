@@ -228,6 +228,18 @@ const USUARIO = {
   veiculos: [],
   podeRevelarContato: true,
   podeVerIndicadoresSensiveis: true,
+  permissoes: [
+    'alunos.dados_sensiveis',
+    'alunos.editar',
+    'alunos.ver',
+    'escolas.editar',
+    'escolas.ver',
+    'frequencia.ajustar',
+    'frequencia.ver',
+    'notificacoes.ver',
+    'operacao.ver',
+    'transporte.ver',
+  ],
 };
 
 const aluno = (id: number, nome: string, iniciais: string) => ({
@@ -353,7 +365,20 @@ export interface ApiSimulada {
 }
 
 export async function simularApi(page: Page): Promise<ApiSimulada> {
-  const estado = { logado: false, alerta: alertaInicial() };
+  const estado = {
+    logado: false,
+    alerta: alertaInicial(),
+    escolas: [
+      {
+        id: 1,
+        nome: 'Escola Modelo Fictícia',
+        codigo_inep: null,
+        bairro: 'Centro',
+        latitude: null,
+        longitude: null,
+      },
+    ] as Record<string, unknown>[],
+  };
   const chamadas: string[] = [];
 
   const resumo = () => {
@@ -383,7 +408,7 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
     if (caminho === '/auth/refresh') {
       return estado.logado
         ? json(token())
-        : json({ type: 'urn:rota-segura:erro:nao-autenticado', status: 401 }, 401);
+        : json({ erro: { codigo: 'nao_autenticado', mensagem: 'Sessão expirada.' } }, 401);
     }
     if (caminho === '/auth/logout') {
       estado.logado = false;
@@ -423,6 +448,19 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
         resolvidoEm: corpo.status === 'RESOLVIDO' ? `${DIA}T08:05:00Z` : null,
       };
       return json(estado.alerta);
+    }
+    if (caminho === '/sistema/recursos') {
+      return json({ presenca: true });
+    }
+    if (caminho === '/sistema/core') {
+      return json({
+        sistema: 'Rota Segura CORE',
+        versao: '2026.12.04-ficticio',
+        ambiente: 'homologacao',
+        dataHora: AGORA,
+        obtidoEm: AGORA,
+        desatualizado: false,
+      });
     }
     if (caminho === '/dashboard/resumo') {
       return json({
@@ -738,12 +776,28 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
     }
     if (caminho === '/relatorios/agendados') return json([]);
 
+    // Repasse ao CORE: cadastro de escolas em memória.
+    if (caminho === '/core/escolas') {
+      if (metodo === 'POST') {
+        const nova = { id: estado.escolas.length + 1, ...(req.postDataJSON() as object) };
+        estado.escolas.push(nova);
+        return json({ data: nova }, 201);
+      }
+      return json({
+        data: estado.escolas,
+        meta: { page: 1, per_page: 15, total: estado.escolas.length },
+      });
+    }
+
     if (caminho.startsWith('/analises/')) {
       chamadas.push(`ANALISE ${caminho}?${url.searchParams.toString()}`);
       return json(analise(caminho.slice('/analises/'.length)));
     }
 
-    return json({ type: 'urn:rota-segura:erro:nao-simulado', title: caminho, status: 404 }, 404);
+    return json(
+      { erro: { codigo: 'nao_simulado', mensagem: `Rota não simulada: ${caminho}` } },
+      404,
+    );
   });
 
   return { chamadas };

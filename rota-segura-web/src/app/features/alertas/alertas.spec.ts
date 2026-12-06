@@ -42,6 +42,14 @@ describe('alertas', () => {
     });
   });
 
+  it('alerta de configuração não tem tela de destino', () => {
+    expect(
+      rotaDaEntidade(
+        alerta({ entidade: 'CONFIGURACAO', entidadeId: 'calendario.tipo:ponto_facultativo' }),
+      ),
+    ).toBeNull();
+  });
+
   describe('AlertasAoVivo', () => {
     const eventos = new Subject<{ tipo: string; dados: unknown }>();
     let http: HttpTestingController;

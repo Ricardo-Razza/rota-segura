@@ -3,38 +3,31 @@ package br.com.rotasegura.auth.web;
 import br.com.rotasegura.auth.application.AuthExceptions.CredenciaisInvalidasException;
 import br.com.rotasegura.auth.application.AuthExceptions.MuitasTentativasException;
 import br.com.rotasegura.auth.application.AuthExceptions.RefreshInvalidoException;
-import java.net.URI;
+import br.com.rotasegura.shared.web.RespostaDeErro;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Erros do fluxo de autenticação em ProblemDetail. */
+/** Erros do fluxo de autenticação no formato do contrato ({@link RespostaDeErro}). */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AuthExceptionHandler {
 
     @ExceptionHandler(CredenciaisInvalidasException.class)
-    ProblemDetail credenciaisInvalidas(CredenciaisInvalidasException e) {
-        return problema(HttpStatus.UNAUTHORIZED, "Credenciais inválidas", e.getMessage(), "credenciais-invalidas");
+    ResponseEntity<RespostaDeErro> credenciaisInvalidas(CredenciaisInvalidasException e) {
+        return RespostaDeErro.resposta(HttpStatus.UNAUTHORIZED, "credenciais_invalidas", e.getMessage());
     }
 
     @ExceptionHandler(RefreshInvalidoException.class)
-    ProblemDetail refreshInvalido(RefreshInvalidoException e) {
-        return problema(HttpStatus.UNAUTHORIZED, "Sessão expirada", e.getMessage(), "sessao-expirada");
+    ResponseEntity<RespostaDeErro> refreshInvalido(RefreshInvalidoException e) {
+        return RespostaDeErro.resposta(HttpStatus.UNAUTHORIZED, "sessao_expirada", e.getMessage());
     }
 
     @ExceptionHandler(MuitasTentativasException.class)
-    ProblemDetail muitasTentativas(MuitasTentativasException e) {
-        return problema(HttpStatus.TOO_MANY_REQUESTS, "Muitas tentativas", e.getMessage(), "muitas-tentativas");
-    }
-
-    private static ProblemDetail problema(HttpStatus status, String titulo, String detalhe, String tipo) {
-        ProblemDetail problema = ProblemDetail.forStatusAndDetail(status, detalhe);
-        problema.setTitle(titulo);
-        problema.setType(URI.create("urn:rota-segura:erro:" + tipo));
-        return problema;
+    ResponseEntity<RespostaDeErro> muitasTentativas(MuitasTentativasException e) {
+        return RespostaDeErro.resposta(HttpStatus.TOO_MANY_REQUESTS, "muitas_tentativas", e.getMessage());
     }
 }

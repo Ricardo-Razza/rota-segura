@@ -120,8 +120,9 @@ class SegurancaIntegracaoTest {
                 {"admin.teste", "senha-errada"}, {"ninguem.teste", SENHA}, {"inativo.teste", SENHA}}) {
             mvc.perform(pedidoDeLogin(caso[0], caso[1]))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.detail").value("Login ou senha inválidos."))
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.erro.codigo").value("credenciais_invalidas"))
+                    .andExpect(jsonPath("$.erro.mensagem").value("Login ou senha inválidos."))
                     .andExpect(header().doesNotExist("Set-Cookie"));
         }
     }
@@ -133,11 +134,11 @@ class SegurancaIntegracaoTest {
     }
 
     @Test
-    void rotaProtegidaSemTokenOuComTokenInvalidoDevolve401EmProblemDetail() throws Exception {
+    void rotaProtegidaSemTokenOuComTokenInvalidoDevolve401NoFormatoDoContrato() throws Exception {
         mvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.title").value("Não autenticado"));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.erro.codigo").value("nao_autenticado"));
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer token.invalido.aqui"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/qualquer-coisa"))
@@ -175,7 +176,7 @@ class SegurancaIntegracaoTest {
         // O token antigo reaparece: resposta 401 e a família inteira é revogada.
         mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie(COOKIE, primeiro)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.title").value("Sessão expirada"));
+                .andExpect(jsonPath("$.erro.codigo").value("sessao_expirada"));
         mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie(COOKIE, segundo)))
                 .andExpect(status().isUnauthorized());
         assertThat(auditoria.findByAcaoOrderByOcorridoEmDesc(AcaoAuditoria.REFRESH_REUTILIZADO)).isNotEmpty();
@@ -213,8 +214,8 @@ class SegurancaIntegracaoTest {
         }
         mvc.perform(pedidoDeLogin("diretor.teste", SENHA))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.title").value("Muitas tentativas"));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.erro.codigo").value("muitas_tentativas"));
         // O bloqueio é por IP + login: outro usuário continua entrando.
         mvc.perform(pedidoDeLogin("admin.teste", SENHA)).andExpect(status().isOk());
     }

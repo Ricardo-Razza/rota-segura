@@ -35,13 +35,17 @@ const ABAS: { status: StatusAlerta; rotulo: string }[] = [
   { status: 'RESOLVIDO', rotulo: 'Resolvidos' },
 ];
 
-/** Destino da ação "ir para a entidade": só ids na URL. */
-export function rotaDaEntidade(a: Alerta): { caminho: string[]; params: Record<string, string> } {
+/** Destino da ação "ir para a entidade": só ids na URL. Alerta de configuração não tem destino. */
+export function rotaDaEntidade(
+  a: Alerta,
+): { caminho: string[]; params: Record<string, string> } | null {
   switch (a.entidade) {
     case 'ALUNO':
       return { caminho: ['/alunos', a.entidadeId], params: {} };
     case 'VEICULO':
       return { caminho: ['/veiculos'], params: { veiculo: a.entidadeId } };
+    case 'CONFIGURACAO':
+      return null;
     default:
       return { caminho: ['/veiculos'], params: {} };
   }
@@ -146,9 +150,11 @@ export function rotaDaEntidade(a: Alerta): { caminho: string[]; params: Record<s
                     Resolver
                   </button>
                 }
-                <button type="button" class="rs-botao rs-botao--pequeno" (click)="irPara(a)">
-                  Ir para {{ nomeEntidade(a) }}
-                </button>
+                @if (a.entidade !== 'CONFIGURACAO') {
+                  <button type="button" class="rs-botao rs-botao--pequeno" (click)="irPara(a)">
+                    Ir para {{ nomeEntidade(a) }}
+                  </button>
+                }
               </div>
             </li>
           }
@@ -261,11 +267,23 @@ export class Alertas {
   }
 
   protected nomeEntidade(a: Alerta): string {
-    return a.entidade === 'ALUNO' ? 'aluno' : a.entidade === 'VEICULO' ? 'veículo' : 'leitor';
+    switch (a.entidade) {
+      case 'ALUNO':
+        return 'aluno';
+      case 'VEICULO':
+        return 'veículo';
+      case 'CONFIGURACAO':
+        return 'configuração';
+      default:
+        return 'leitor';
+    }
   }
 
   protected irPara(a: Alerta): void {
     const destino = rotaDaEntidade(a);
+    if (!destino) {
+      return;
+    }
     void this.router.navigate(destino.caminho, {
       queryParams: destino.params,
       queryParamsHandling: 'merge',

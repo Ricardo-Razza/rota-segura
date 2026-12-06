@@ -267,7 +267,8 @@ export interface DetalheVeiculo {
 }
 
 export type StatusAlerta = 'ABERTO' | 'EM_ANALISE' | 'RESOLVIDO';
-export type EntidadeAlerta = 'ALUNO' | 'VEICULO' | 'LEITOR';
+/** CONFIGURACAO: pendência de configuração do painel (ex.: valor do CORE sem mapeamento), sem tela de destino. */
+export type EntidadeAlerta = 'ALUNO' | 'VEICULO' | 'LEITOR' | 'CONFIGURACAO';
 
 export interface Alerta {
   id: number;
@@ -377,6 +378,8 @@ export interface PerfilAluno {
     contatoDisponivel: boolean;
   }[];
   situacaoResponsaveis: { pronto: boolean; completo: boolean };
+  /** Link temporário da foto; nulo sem foto ou sem permissão para vê-la. */
+  fotoUrl?: string | null;
   desatualizado: boolean;
 }
 
@@ -632,4 +635,17 @@ export interface ParadasDoVeiculo {
   diasAnalisados: number;
   embarquesLocalizados: number;
   paradas: ParadaAprendida[];
+}
+
+/** Situação da API v1 do CORE (GET /api/v1/sistema/core). */
+export interface SituacaoDoCore {
+  sistema: string | null;
+  versao: string | null;
+  ambiente: string | null;
+  /** Hora do CORE na resposta (ISO 8601 com fuso). */
+  dataHora: string | null;
+  /** Quando o painel leu do CORE. */
+  obtidoEm: string;
+  /** O CORE não respondeu agora: é o último valor bom. */
+  desatualizado: boolean;
 }

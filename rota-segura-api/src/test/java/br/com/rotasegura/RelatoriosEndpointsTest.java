@@ -14,19 +14,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.alunos.integration.MatriculaDto;
 import br.com.rotasegura.auth.domain.AcaoAuditoria;
 import br.com.rotasegura.auth.domain.RegistroAuditoriaRepository;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
-import br.com.rotasegura.presenca.integration.PresencaClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
+import br.com.rotasegura.presenca.integration.FonteDePresenca;
 import br.com.rotasegura.presenca.integration.PresencaDto;
 import br.com.rotasegura.responsaveis.integration.ResponsaveisClient;
 import br.com.rotasegura.shared.integration.ColecaoPaginada;
 import br.com.rotasegura.shared.integration.ResultadoCache;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -62,13 +62,13 @@ class RelatoriosEndpointsTest {
     @MockitoSpyBean
     Clock relogio;
     @MockitoBean
-    AlunosClient alunos;
+    FonteDeAlunos alunos;
     @MockitoBean
-    DispositivosClient dispositivos;
+    FonteDeDispositivos dispositivos;
     @MockitoBean
-    PresencaClient presencas;
+    FonteDePresenca presencas;
     @MockitoBean
-    VeiculosClient veiculos;
+    FonteDeVeiculos veiculos;
     @MockitoBean
     ResponsaveisClient responsaveis;
 

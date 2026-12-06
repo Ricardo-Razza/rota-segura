@@ -1,0 +1,13 @@
+# Perfil de homologação: o painel lê a homologação do CORE. Ativar com SPRING_PROFILES_ACTIVE=hml.
+# O token (ROTA_CORE_TOKEN) e as fontes por feature (ROTA_FONTE_*) continuam vindo do ambiente.
+rota-segura:
+  core:
+    base-url: ${ROTA_CORE_BASE_URL:https://core-hml.kntsys.com.br/api/v1}
+    jwt:
+      emissor: ${ROTA_CORE_JWT_EMISSOR:https://core-hml.kntsys.com.br}
+      jwks-uri: ${ROTA_CORE_JWKS_URI:https://core-hml.kntsys.com.br/.well-known/jwks.json}
+
+logging:
+  level:
+    # Falhas de chamada ao CORE (sem corpo nem token: ver TradutorDeErrosCore).
+    br.com.rotasegura.shared.integration.core: DEBUG

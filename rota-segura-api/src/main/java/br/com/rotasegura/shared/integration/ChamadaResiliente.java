@@ -11,7 +11,6 @@ import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -27,7 +26,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 /**
- * Envolve as chamadas à API externa com retry, circuit breaker e cache.
+ * Envolve as chamadas às APIs externas (PoC e CORE) com retry, circuit breaker e cache.
  * Quando a API falha, devolve o último valor bom marcado como desatualizado.
  */
 @Component
@@ -40,9 +39,11 @@ public class ChamadaResiliente {
     private final RetryRegistry retries;
     private final Clock clock;
     private final MeterRegistry metricas;
-    private final Map<Recurso, Cache<String, ResultadoCache<?>>> recentes = new EnumMap<>(Recurso.class);
+    private final CacheProperties cache;
+    /** Por nome do recurso; criados na primeira chamada (PoC e CORE compartilham esta classe). */
+    private final Map<String, Cache<String, ResultadoCache<?>>> recentes = new ConcurrentHashMap<>();
     /** Valores já vencidos que ainda podem ser servidos enquanto a atualização roda em segundo plano. */
-    private final Map<Recurso, Cache<String, ResultadoCache<?>>> revalidaveis = new EnumMap<>(Recurso.class);
+    private final Map<String, Cache<String, ResultadoCache<?>>> revalidaveis = new ConcurrentHashMap<>();
     private final Cache<String, ResultadoCache<?>> ultimosValores;
     private final Map<String, CompletableFuture<ResultadoCache<?>>> emAndamento = new ConcurrentHashMap<>();
     private final ExecutorService segundoPlano = Executors.newVirtualThreadPerTaskExecutor();
@@ -53,25 +54,32 @@ public class ChamadaResiliente {
         this.circuitBreakers = circuitBreakers;
         this.retries = retries;
         this.clock = clock;
-        for (Recurso recurso : Recurso.values()) {
-            var ttl = recurso.tempoReal() ? cache.tempoRealTtl() : cache.cadastrosTtl();
-            recentes.put(recurso, Caffeine.newBuilder().expireAfterWrite(ttl).maximumSize(5_000).build());
-            // Presença não pode parecer "ao vivo" estando velha: no tempo real a janela é de no máximo 2 min.
-            var janela = recurso.tempoReal() && cache.janelaRevalidacao().compareTo(JANELA_MAXIMA_TEMPO_REAL) > 0
-                    ? JANELA_MAXIMA_TEMPO_REAL : cache.janelaRevalidacao();
-            revalidaveis.put(recurso, Caffeine.newBuilder()
-                    .expireAfterWrite(ttl.plus(janela))
-                    .maximumSize(5_000)
-                    .build());
-        }
+        this.cache = cache;
         this.ultimosValores = Caffeine.newBuilder()
                 .expireAfterWrite(cache.ultimoValorTtl())
                 .maximumSize(5_000)
                 .build();
     }
 
+    private Cache<String, ResultadoCache<?>> recentes(RecursoProtegido recurso) {
+        return recentes.computeIfAbsent(recurso.nome(), n -> Caffeine.newBuilder()
+                .expireAfterWrite(ttl(recurso)).maximumSize(5_000).build());
+    }
+
+    private Cache<String, ResultadoCache<?>> revalidaveis(RecursoProtegido recurso) {
+        // Presença não pode parecer "ao vivo" estando velha: no tempo real a janela é de no máximo 2 min.
+        var janela = recurso.tempoReal() && cache.janelaRevalidacao().compareTo(JANELA_MAXIMA_TEMPO_REAL) > 0
+                ? JANELA_MAXIMA_TEMPO_REAL : cache.janelaRevalidacao();
+        return revalidaveis.computeIfAbsent(recurso.nome(), n -> Caffeine.newBuilder()
+                .expireAfterWrite(ttl(recurso).plus(janela)).maximumSize(5_000).build());
+    }
+
+    private java.time.Duration ttl(RecursoProtegido recurso) {
+        return recurso.tempoReal() ? cache.tempoRealTtl() : cache.cadastrosTtl();
+    }
+
     /** Executa a chamada com retry (5xx/timeout) dentro do circuit breaker do recurso. */
-    public <T> T protegida(Recurso recurso, Supplier<T> chamada) {
+    public <T> T protegida(RecursoProtegido recurso, Supplier<T> chamada) {
         CircuitBreaker circuitBreaker = circuitBreakers.circuitBreaker(recurso.nome());
         Retry retry = retries.retry(recurso.nome());
         Timer.Sample inicio = Timer.start(metricas);
@@ -100,12 +108,12 @@ public class ChamadaResiliente {
      * Se a chamada falhar por indisponibilidade da API, devolve o último valor bom como desatualizado.
      */
     @SuppressWarnings("unchecked")
-    public <T> ResultadoCache<T> comCache(Recurso recurso, String chave, Supplier<T> chamada) {
-        ResultadoCache<?> recente = recentes.get(recurso).getIfPresent(chave);
+    public <T> ResultadoCache<T> comCache(RecursoProtegido recurso, String chave, Supplier<T> chamada) {
+        ResultadoCache<?> recente = recentes(recurso).getIfPresent(chave);
         if (recente != null) {
             return (ResultadoCache<T>) recente;
         }
-        ResultadoCache<?> anterior = revalidaveis.get(recurso).getIfPresent(chave);
+        ResultadoCache<?> anterior = revalidaveis(recurso).getIfPresent(chave);
         if (anterior != null) {
             revalidarEmSegundoPlano(recurso, chave, chamada);
             return (ResultadoCache<T>) anterior;
@@ -113,7 +121,7 @@ public class ChamadaResiliente {
         return buscarUmaVez(recurso, chave, chamada);
     }
 
-    private <T> void revalidarEmSegundoPlano(Recurso recurso, String chave, Supplier<T> chamada) {
+    private <T> void revalidarEmSegundoPlano(RecursoProtegido recurso, String chave, Supplier<T> chamada) {
         if (emAndamento.containsKey(recurso.nome() + ':' + chave)) {
             return;
         }
@@ -129,7 +137,7 @@ public class ChamadaResiliente {
 
     /** Busca e guarda; quem chega enquanto a mesma chave já está sendo buscada espera essa busca. */
     @SuppressWarnings("unchecked")
-    private <T> ResultadoCache<T> buscarUmaVez(Recurso recurso, String chave, Supplier<T> chamada) {
+    private <T> ResultadoCache<T> buscarUmaVez(RecursoProtegido recurso, String chave, Supplier<T> chamada) {
         String chaveGlobal = recurso.nome() + ':' + chave;
         CompletableFuture<ResultadoCache<?>> minha = new CompletableFuture<>();
         CompletableFuture<ResultadoCache<?>> existente = emAndamento.putIfAbsent(chaveGlobal, minha);
@@ -153,12 +161,12 @@ public class ChamadaResiliente {
     }
 
     @SuppressWarnings("unchecked")
-    private <T> ResultadoCache<T> buscar(Recurso recurso, String chave, Supplier<T> chamada) {
+    private <T> ResultadoCache<T> buscar(RecursoProtegido recurso, String chave, Supplier<T> chamada) {
         String chaveGlobal = recurso.nome() + ':' + chave;
         try {
             var resultado = new ResultadoCache<>(chamada.get(), clock.instant(), false);
-            recentes.get(recurso).put(chave, resultado);
-            revalidaveis.get(recurso).put(chave, resultado);
+            recentes(recurso).put(chave, resultado);
+            revalidaveis(recurso).put(chave, resultado);
             ultimosValores.put(chaveGlobal, resultado);
             return resultado;
         } catch (HttpServerErrorException | ResourceAccessException | CallNotPermittedException e) {
@@ -175,9 +183,9 @@ public class ChamadaResiliente {
     }
 
     /** Descarta os valores recentes de um recurso (ex.: depois de sincronizar alunos). */
-    public void invalidarRecentes(Recurso recurso) {
-        recentes.get(recurso).invalidateAll();
-        revalidaveis.get(recurso).invalidateAll();
+    public void invalidarRecentes(RecursoProtegido recurso) {
+        recentes(recurso).invalidateAll();
+        revalidaveis(recurso).invalidateAll();
     }
 
     /** Descarta os valores recentes (os "últimos valores bons" são mantidos). */

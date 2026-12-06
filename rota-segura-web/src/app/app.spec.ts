@@ -22,6 +22,11 @@ describe('App', () => {
     const features = (area?.children ?? []).filter((rota) => rota.path);
     expect(features.map((rota) => rota.path)).toEqual([
       'dashboard',
+      'cadastros/escolas',
+      'cadastros/calendario',
+      'cadastros/alunos',
+      'cadastros/leitores',
+      'cadastros/usuarios',
       'escolas',
       'presenca',
       'jornada',
@@ -31,6 +36,14 @@ describe('App', () => {
       'analises',
       'relatorios',
     ]);
-    expect(features.every((rota) => typeof rota.loadChildren === 'function')).toBe(true);
+    expect(
+      features.every((rota) => typeof (rota.loadChildren ?? rota.loadComponent) === 'function'),
+    ).toBe(true);
+    // Toda área, menos o dashboard, exige a permissão do CORE que a libera.
+    expect(
+      features
+        .filter((rota) => rota.path !== 'dashboard')
+        .every((rota) => rota.canActivate?.length === 1),
+    ).toBe(true);
   });
 });

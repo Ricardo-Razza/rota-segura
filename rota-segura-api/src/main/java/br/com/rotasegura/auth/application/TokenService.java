@@ -17,7 +17,7 @@ public class TokenService {
     public static final String CLAIM_PERFIL = "perfil";
     public static final String CLAIM_ESCOLAS = "escolas";
     public static final String CLAIM_VEICULOS = "veiculos";
-    static final String EMISSOR = "rota-segura";
+    public static final String EMISSOR = "rota-segura";
 
     private final JwtEncoder encoder;
     private final AuthProperties props;

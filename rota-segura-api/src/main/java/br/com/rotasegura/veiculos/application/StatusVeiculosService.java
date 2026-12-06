@@ -23,7 +23,7 @@ import br.com.rotasegura.veiculos.application.RastreamentoService.RastreioVeicul
 import br.com.rotasegura.veiculos.domain.FaixaOcupacao;
 import br.com.rotasegura.veiculos.domain.PrevisaoPorTrajeto.Previsao;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -57,7 +57,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class StatusVeiculosService {
 
-    private final VeiculosClient veiculos;
+    private final FonteDeVeiculos veiculos;
     private final JornadaService jornadas;
     private final VisaoDoDiaService visao;
     private final CalendarioLetivo calendario;
@@ -66,7 +66,7 @@ public class StatusVeiculosService {
     private final RastreamentoService rastreamento;
     private final HistoricoDeRotasService historico;
 
-    public StatusVeiculosService(VeiculosClient veiculos, JornadaService jornadas, VisaoDoDiaService visao,
+    public StatusVeiculosService(FonteDeVeiculos veiculos, JornadaService jornadas, VisaoDoDiaService visao,
                                  CalendarioLetivo calendario, EscopoService escopo,
                                  VeiculosProperties propriedades, RastreamentoService rastreamento,
                                  HistoricoDeRotasService historico) {
