@@ -105,7 +105,7 @@ class ClienteCoreTest {
         var cache = new CacheProperties(Duration.ofMinutes(10), Duration.ofSeconds(30), Duration.ofHours(24),
                 Duration.ofMinutes(30));
         chamada = new ChamadaResiliente(circuitos, retries, cache, Clock.systemUTC(), new SimpleMeterRegistry());
-        RestClient restClient = new ClienteCoreConfig().coreRestClient(RestClient.builder(), props);
+        RestClient restClient = new ClienteCoreConfig().coreRestClient(RestClient.builder(), props, new com.fasterxml.jackson.databind.ObjectMapper());
         return new ClienteCore(restClient, chamada, tokens, props);
     }
 

@@ -49,6 +49,15 @@ rota-segura:
     read-timeout: 5s
     max-paginas: ${ROTA_CORE_MAX_PAGINAS:200}
     por-pagina: ${ROTA_CORE_POR_PAGINA:100}
+  # De onde cada feature lê durante a transição: poc | core (ver CLAUDE.md, "Fonte por feature").
+  # Presença, leitores, veículos e alunos se cruzam pelos ids e precisam da mesma fonte; a presença ainda não
+  # existe no CORE (Etapa 5). permitir-mistura: true libera fontes diferentes só para testar uma tela isolada.
+  fonte:
+    alunos: ${ROTA_FONTE_ALUNOS:poc}
+    presenca: ${ROTA_FONTE_PRESENCA:poc}
+    veiculos: ${ROTA_FONTE_VEICULOS:poc}
+    dispositivos: ${ROTA_FONTE_DISPOSITIVOS:poc}
+    permitir-mistura: ${ROTA_FONTE_PERMITIR_MISTURA:false}
   cache:
     cadastros-ttl: 10m
     tempo-real-ttl: 30s
@@ -65,11 +74,11 @@ rota-segura:
     limite-ausencia: "12:00"
     # Limite próprio por turno da matrícula (chave sem acento, em maiúsculas). Ex.: VESPERTINO: "17:00"
     limite-ausencia-por-turno: {}
-    # Valores de tipo_de_uso_dispositivo_id (confirmados na API: 1 = VEICULAR, 2 = ESCOLAR).
-    # Tipo fora destas listas não é classificado: o leitor é ignorado e reportado como pendência.
+    # Tipo do leitor: na PoC, tipo_de_uso_dispositivo_id (1 = VEICULAR, 2 = ESCOLAR); no CORE, o campo tipo
+    # (veicular, escolar). Tipo fora destas listas não é classificado: o leitor é ignorado e reportado como pendência.
     tipos-leitor:
-      embarque: ["1"]
-      chegada: ["2"]
+      embarque: ["1", "veicular"]
+      chegada: ["2", "escolar"]
   calendario:
     # A API não expõe calendário escolar. Fim de semana já é excluído; liste aqui feriados e recessos.
     # Abaixo, só os feriados nacionais de 2026 que caem em dia de semana. Acrescente os municipais, os pontos

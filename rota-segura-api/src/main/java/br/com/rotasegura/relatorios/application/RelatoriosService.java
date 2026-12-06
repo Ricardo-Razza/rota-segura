@@ -20,7 +20,7 @@ import br.com.rotasegura.relatorios.domain.TipoRelatorio;
 import br.com.rotasegura.shared.application.Periodo;
 import br.com.rotasegura.shared.integration.Conversoes;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -55,12 +55,12 @@ public class RelatoriosService {
     private final JornadaService jornadas;
     private final VisaoDoDiaService visao;
     private final CalendarioLetivo calendario;
-    private final VeiculosClient veiculos;
+    private final FonteDeVeiculos veiculos;
     private final EscopoService escopo;
     private final AuditoriaService auditoria;
 
     public RelatoriosService(JornadaService jornadas, VisaoDoDiaService visao, CalendarioLetivo calendario,
-                             VeiculosClient veiculos, EscopoService escopo, AuditoriaService auditoria) {
+                             FonteDeVeiculos veiculos, EscopoService escopo, AuditoriaService auditoria) {
         this.jornadas = jornadas;
         this.visao = visao;
         this.calendario = calendario;

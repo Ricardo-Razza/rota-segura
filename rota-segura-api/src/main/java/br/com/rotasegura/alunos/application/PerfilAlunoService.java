@@ -1,7 +1,7 @@
 package br.com.rotasegura.alunos.application;
 
 import br.com.rotasegura.alunos.integration.AlunoDto;
-import br.com.rotasegura.alunos.integration.AlunosClient;
+import br.com.rotasegura.alunos.integration.FonteDeAlunos;
 import br.com.rotasegura.auth.application.AuditoriaService;
 import br.com.rotasegura.auth.domain.AcaoAuditoria;
 import br.com.rotasegura.jornada.application.JornadaService;
@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class PerfilAlunoService {
 
-    private final AlunosClient alunos;
+    private final FonteDeAlunos alunos;
     private final CatalogoAlunosService catalogo;
     private final JornadaService jornadas;
     private final JornadasPainelService painel;
@@ -31,7 +31,7 @@ public class PerfilAlunoService {
     private final VinculosResponsaveisService responsaveis;
     private final AuditoriaService auditoria;
 
-    public PerfilAlunoService(AlunosClient alunos, CatalogoAlunosService catalogo, JornadaService jornadas,
+    public PerfilAlunoService(FonteDeAlunos alunos, CatalogoAlunosService catalogo, JornadaService jornadas,
                               JornadasPainelService painel, LeiturasDaApi leiturasDaApi,
                               VinculosResponsaveisService responsaveis, AuditoriaService auditoria) {
         this.alunos = alunos;

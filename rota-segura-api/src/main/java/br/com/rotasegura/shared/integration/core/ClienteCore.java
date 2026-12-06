@@ -82,6 +82,24 @@ public class ClienteCore {
     }
 
     /** Rota pública do CORE (sem token), ex.: {@code /situacao}. Cache único para todos. */
+    /**
+     * Um objeto num caminho completo (ex.: {@code /veiculos/7/posicao}), com o token da chamada.
+     * O caminho é montado pelo adaptador a partir de ids numéricos, nunca de texto vindo de fora.
+     */
+    public <T> ResultadoCache<T> um(RecursoCore recurso, String caminho, ParameterizedTypeReference<Envelope<T>> tipo) {
+        TokenCore token = tokens.tokenAtual();
+        return chamada.comCache(recurso, chave(token, caminho), () -> chamada.protegida(recurso, () -> {
+            Envelope<T> corpo = traduzindoErros(recurso, token.servico(), () -> restClient.get()
+                    .uri(caminho)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
+                    .retrieve().body(tipo));
+            if (corpo == null || corpo.data() == null) {
+                throw new RecursoNaoEncontradoException("Registro não encontrado no CORE.", "nao_encontrado");
+            }
+            return corpo.data();
+        }));
+    }
+
     public <T> ResultadoCache<T> publica(RecursoCore recurso, String caminho,
                                          ParameterizedTypeReference<Envelope<T>> tipo) {
         return chamada.comCache(recurso, "publico|" + caminho, () -> chamada.protegida(recurso, () -> {

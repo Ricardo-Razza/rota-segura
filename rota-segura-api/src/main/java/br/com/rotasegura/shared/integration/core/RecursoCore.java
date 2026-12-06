@@ -9,7 +9,12 @@ import br.com.rotasegura.shared.integration.RecursoProtegido;
 public enum RecursoCore implements RecursoProtegido {
     /** {@code GET /situacao}: rota pública que confirma que o CORE está no ar. */
     SITUACAO("core-situacao", true),
-    ESCOLAS("core-escolas", false);
+    ESCOLAS("core-escolas", false),
+    ALUNOS("core-alunos", false),
+    VEICULOS("core-veiculos", false),
+    LEITORES("core-leitores", false),
+    /** {@code GET /veiculos/{id}/posicao}: última posição do rastreador, consultada a cada poucos segundos. */
+    POSICAO("core-posicao", true);
 
     private final String nome;
     private final boolean tempoReal;

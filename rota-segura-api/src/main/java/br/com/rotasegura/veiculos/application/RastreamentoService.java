@@ -2,7 +2,7 @@ package br.com.rotasegura.veiculos.application;
 
 import br.com.rotasegura.auth.application.EscopoService;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
-import br.com.rotasegura.dispositivos.integration.DispositivosClient;
+import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
 import br.com.rotasegura.jornada.application.JornadaProperties;
 import br.com.rotasegura.shared.application.CentralDeEventos;
 import br.com.rotasegura.shared.erro.AcessoNegadoException;
@@ -19,7 +19,7 @@ import br.com.rotasegura.veiculos.domain.RastroDoDia.PontoRastro;
 import br.com.rotasegura.veiculos.integration.DadosVeiculoDto;
 import br.com.rotasegura.veiculos.integration.DadosVeiculoDto.LocalizacaoDto;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
-import br.com.rotasegura.veiculos.integration.VeiculosClient;
+import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -61,8 +61,8 @@ public class RastreamentoService {
 
     private static final Logger LOG = LoggerFactory.getLogger(RastreamentoService.class);
 
-    private final VeiculosClient veiculos;
-    private final DispositivosClient dispositivos;
+    private final FonteDeVeiculos veiculos;
+    private final FonteDeDispositivos dispositivos;
     private final CentralDeEventos eventos;
     private final EscopoService escopo;
     private final Clock relogio;
@@ -74,7 +74,7 @@ public class RastreamentoService {
     /** Lugares informados pela API em {@code /dados} na última consulta boa de cada veículo (0 = não informado). */
     private final Map<Long, Integer> capacidades = new ConcurrentHashMap<>();
 
-    public RastreamentoService(VeiculosClient veiculos, DispositivosClient dispositivos, CentralDeEventos eventos,
+    public RastreamentoService(FonteDeVeiculos veiculos, FonteDeDispositivos dispositivos, CentralDeEventos eventos,
                                EscopoService escopo, Clock relogio, JornadaProperties jornada,
                                RastreamentoProperties propriedades, PontoRastroSalvoRepository salvos) {
         this.veiculos = veiculos;
