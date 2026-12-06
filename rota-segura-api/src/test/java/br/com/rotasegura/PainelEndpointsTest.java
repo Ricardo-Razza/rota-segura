@@ -20,6 +20,7 @@ import br.com.rotasegura.auth.domain.RegistroAuditoria;
 import br.com.rotasegura.auth.domain.RegistroAuditoriaRepository;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
 import br.com.rotasegura.dispositivos.integration.FonteDeDispositivos;
+import br.com.rotasegura.presenca.integration.CalendarioEscolar;
 import br.com.rotasegura.presenca.integration.FonteDePresenca;
 import br.com.rotasegura.presenca.integration.PresencaDto;
 import br.com.rotasegura.responsaveis.integration.ResponsaveisClient;
@@ -33,6 +34,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,6 +76,9 @@ class PainelEndpointsTest {
     FonteDePresenca presencas;
     @MockitoBean
     ResponsaveisClient responsaveis;
+    /** Sem calendário gerado (Optional vazio) vale segunda a sexta, salvo onde o teste diz outra coisa. */
+    @MockitoBean
+    CalendarioEscolar calendarioEscolar;
 
     @BeforeEach
     void apiExternaFicticia() {
@@ -170,7 +176,11 @@ class PainelEndpointsTest {
     }
 
     @Test
-    void historicoDoAlunoPulaFeriadoNacional() throws Exception {
+    void historicoDoAlunoPulaFeriadoDoCalendarioEscolar() throws Exception {
+        // 21/04 (terça) é feriado: o calendário do CORE não o traz como dia que cobra presença.
+        when(calendarioEscolar.diasLetivos(2026)).thenReturn(Optional.of(Set.of(
+                LocalDate.parse("2026-04-20"), LocalDate.parse("2026-04-22"))));
+
         mvc.perform(get("/api/v1/alunos/101/jornadas").param("inicio", "2026-04-20").param("fim", "2026-04-22")
                         .with(perfil("GESTAO")))
                 .andExpect(status().isOk())
