@@ -79,6 +79,9 @@ services:
     build: ./rota-segura-web
     ports:
       - "8081:80"
+    environment:
+      TWA_PACOTE: ${TWA_PACOTE:-}
+      TWA_SHA256: ${TWA_SHA256:-}
     depends_on:
       api:
         condition: service_healthy

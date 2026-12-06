@@ -15,6 +15,24 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('rs-toasts')).not.toBeNull();
   });
 
+  it('avisa quando a conexão cai e some quando volta', async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const aviso = () => fixture.nativeElement.querySelector('.offline');
+
+    window.dispatchEvent(new Event('offline'));
+    await fixture.whenStable();
+    expect(aviso()?.textContent).toContain('Sem conexão');
+
+    window.dispatchEvent(new Event('online'));
+    await fixture.whenStable();
+    expect(aviso()).toBeNull();
+  });
+
   it('carrega cada feature sob demanda e protege a área autenticada', () => {
     const area = routes.find((rota) => rota.path === '');
 
