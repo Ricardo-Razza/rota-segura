@@ -424,6 +424,16 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
       };
       return json(estado.alerta);
     }
+    if (caminho === '/sistema/core') {
+      return json({
+        sistema: 'Rota Segura CORE',
+        versao: '2026.12.04-ficticio',
+        ambiente: 'homologacao',
+        dataHora: AGORA,
+        obtidoEm: AGORA,
+        desatualizado: false,
+      });
+    }
     if (caminho === '/dashboard/resumo') {
       return json({
         data: DIA,

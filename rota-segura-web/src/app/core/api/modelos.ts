@@ -634,3 +634,16 @@ export interface ParadasDoVeiculo {
   embarquesLocalizados: number;
   paradas: ParadaAprendida[];
 }
+
+/** Situação da API v1 do CORE (GET /api/v1/sistema/core). */
+export interface SituacaoDoCore {
+  sistema: string | null;
+  versao: string | null;
+  ambiente: string | null;
+  /** Hora do CORE na resposta (ISO 8601 com fuso). */
+  dataHora: string | null;
+  /** Quando o painel leu do CORE. */
+  obtidoEm: string;
+  /** O CORE não respondeu agora: é o último valor bom. */
+  desatualizado: boolean;
+}
