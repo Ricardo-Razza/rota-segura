@@ -39,10 +39,11 @@ class ArquiteturaTest {
             .should().dependOnClassesThat().resideInAPackage("br.com.rotasegura..web..")
             .allowEmptyShould(true);
 
-    /** Escrita nas APIs externas é proibida; a exceção é o login do CORE (entrar, renovar e sair não gravam dados). */
+    /** Escrita nas APIs externas é proibida; as exceções são o login do CORE e o repasse dos cadastros (token do usuário; o CORE confere a permissão). */
     @ArchTest
     static final ArchRule somente_get_na_api_externa = noClasses()
             .that().doNotHaveFullyQualifiedName("br.com.rotasegura.shared.integration.core.AuthDoCore")
+            .and().doNotHaveFullyQualifiedName("br.com.rotasegura.shared.integration.core.RepasseCore")
             .should().callMethod(RestClient.class, "post")
             .orShould().callMethod(RestClient.class, "put")
             .orShould().callMethod(RestClient.class, "patch")

@@ -50,10 +50,19 @@ export const DESTINOS: Destino[] = [
   { rota: '/alunos', rotulo: 'Alunos', icone: 'aluno', permissao: 'alunos.ver' },
   { rota: '/analises', rotulo: 'Análises', icone: 'grafico', permissao: 'frequencia.ver' },
   { rota: '/relatorios', rotulo: 'Relatórios', icone: 'documento', permissao: 'frequencia.ver' },
+  // Aparece se o usuário puder alguma seção; o link vai para a primeira que ele pode (ver destinos).
+  { rota: '/cadastros', rotulo: 'Cadastros', icone: 'pasta' },
+];
+
+type Secao = { rota: string; rotulo: string; permissao?: string };
+
+/** Subnavegação de "Cadastros" (telas sobre o CORE; exigem o login do CORE). */
+export const SECOES_CADASTROS: Secao[] = [
+  { rota: '/cadastros/usuarios', rotulo: 'Usuários', permissao: 'usuarios.gerenciar' },
 ];
 
 /** Subnavegação de "Agora". */
-export const SECOES_AGORA: { rota: string; rotulo: string; permissao?: string }[] = [
+export const SECOES_AGORA: Secao[] = [
   { rota: '/dashboard', rotulo: 'Resumo' },
   { rota: '/jornada', rotulo: 'Jornada', permissao: 'frequencia.ver' },
   { rota: '/presenca', rotulo: 'Presença', permissao: 'frequencia.ver' },
@@ -216,10 +225,10 @@ export function iniciais(nome: string | null | undefined): string {
 
     <!-- Sempre presente (some com :empty) para o ResizeObserver medir o espaço acima do conteúdo. -->
     <div class="contexto" #contexto>
-      @if (secaoAgora() || chips().length) {
-        @if (secaoAgora()) {
-          <nav class="rs-pilulas" aria-label="Seções de Agora">
-            @for (s of secoesAgora(); track s.rota) {
+      @if (secoes() || chips().length) {
+        @if (secoes(); as grupo) {
+          <nav class="rs-pilulas" [attr.aria-label]="grupo.rotulo">
+            @for (s of grupo.itens; track s.rota) {
               <a
                 [routerLink]="s.rota"
                 queryParamsHandling="preserve"
@@ -603,12 +612,27 @@ export class Shell implements OnDestroy {
   private readonly api = inject(PainelApi);
   private readonly host = inject(ElementRef<HTMLElement>);
 
+  private readonly permitidas = (secoes: Secao[]) =>
+    secoes.filter((s) => !s.permissao || this.auth.pode(s.permissao));
   protected readonly destinos = computed(() =>
-    DESTINOS.filter((d) => !d.permissao || this.auth.pode(d.permissao)),
+    DESTINOS.filter((d) => !d.permissao || this.auth.pode(d.permissao)).flatMap((d) => {
+      if (d.rota !== '/cadastros') {
+        return [d];
+      }
+      const primeira = this.permitidas(SECOES_CADASTROS)[0];
+      return primeira ? [{ ...d, rota: primeira.rota, inclui: ['/cadastros'] }] : [];
+    }),
   );
-  protected readonly secoesAgora = computed(() =>
-    SECOES_AGORA.filter((s) => !s.permissao || this.auth.pode(s.permissao)),
-  );
+  /** Abas da área atual (Agora ou Cadastros), só as que o usuário pode. */
+  protected readonly secoes = computed(() => {
+    const url = this.url();
+    if (url.startsWith('/cadastros')) {
+      return { rotulo: 'Seções de Cadastros', itens: this.permitidas(SECOES_CADASTROS) };
+    }
+    return SECOES_AGORA.some((s) => url.startsWith(s.rota))
+      ? { rotulo: 'Seções de Agora', itens: this.permitidas(SECOES_AGORA) }
+      : null;
+  });
 
   private readonly anoAtual = new Date().getFullYear();
   protected readonly anosLetivos = [this.anoAtual, this.anoAtual - 1, this.anoAtual - 2];
@@ -621,10 +645,6 @@ export class Shell implements OnDestroy {
       map((e) => caminho(e.urlAfterRedirects)),
     ),
     { initialValue: caminho(this.router.url) },
-  );
-
-  protected readonly secaoAgora = computed(() =>
-    SECOES_AGORA.some((s) => this.url().startsWith(s.rota)),
   );
 
   protected readonly perfil = computed(() => {
