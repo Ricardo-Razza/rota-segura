@@ -12,8 +12,9 @@ spring:
   application:
     name: rota-segura-api
   mvc:
+    # Erros saem no formato do contrato da API v1 ({"erro":{...}}), pelo GlobalExceptionHandler.
     problemdetails:
-      enabled: true
+      enabled: false
   datasource:
     url: ${ROTA_DB_URL}
     username: ${ROTA_DB_USUARIO}
