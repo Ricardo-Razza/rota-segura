@@ -19,5 +19,7 @@ public enum TipoAlerta {
     /** Veículo com aluno a bordo longe do caminho habitual (trajetos dos últimos dias letivos). */
     DESVIO_DE_ROTA,
     /** Veículo com aluno a bordo parado por muito tempo longe das paradas conhecidas e da escola. */
-    PARADA_FORA_DO_PADRAO
+    PARADA_FORA_DO_PADRAO,
+    /** O CORE enviou um valor de domínio que o painel não conhece: os registros com ele são ignorados. */
+    VALOR_DE_DOMINIO_DESCONHECIDO
 }

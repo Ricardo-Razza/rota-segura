@@ -4,5 +4,7 @@ package br.com.rotasegura.alertas.domain;
 public enum EntidadeAlerta {
     ALUNO,
     VEICULO,
-    LEITOR
+    LEITOR,
+    /** Pendência de configuração do painel, sem entidade navegável. */
+    CONFIGURACAO
 }
