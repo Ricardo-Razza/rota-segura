@@ -78,7 +78,9 @@ describe('card de conexão com o CORE', () => {
       );
     await fixture.whenStable();
 
-    expect(el().querySelector('[role="alert"]')?.textContent).toContain('O servidor da rede não respondeu');
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain(
+      'O servidor da rede não respondeu',
+    );
     el().querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     await fixture.whenStable();
 

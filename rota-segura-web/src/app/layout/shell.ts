@@ -268,8 +268,9 @@ export function iniciais(nome: string | null | undefined): string {
     <main id="conteudo" tabindex="-1" #conteudo>
       @if (presencaPendente() && !url().startsWith('/cadastros')) {
         <p class="rs-nota aviso-presenca" role="status">
-          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, presença, jornada e
-          frequência aparecem zeradas; alunos, escolas, veículos e leitores já mostram os dados cadastrados.
+          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, presença,
+          jornada e frequência aparecem zeradas; alunos, escolas, veículos e leitores já mostram os
+          dados cadastrados.
         </p>
       }
       <router-outlet />
@@ -731,7 +732,9 @@ export class Shell implements OnDestroy {
       });
       aoLimpar(() => assinatura.unsubscribe());
     });
-    this.api.recursos().subscribe({ next: (r) => this.presencaPendente.set(r.presenca === false), error: () => {} });
+    this.api
+      .recursos()
+      .subscribe({ next: (r) => this.presencaPendente.set(r.presenca === false), error: () => {} });
     // Trocar de tela fecha o menu do usuário.
     effect(() => {
       this.url();
