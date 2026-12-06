@@ -19,6 +19,7 @@
     "@angular/forms": "^22.2.0",
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
+    "@angular/service-worker": "^22.2.0",
     "echarts": "^6.1.0",
     "leaflet": "^1.9.4",
     "ngx-echarts": "^22.0.0",

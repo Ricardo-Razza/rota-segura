@@ -1,8 +1,14 @@
 import { registerLocaleData } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import localePt from '@angular/common/locales/pt';
-import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  isDevMode,
+  LOCALE_ID,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
 import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
@@ -20,6 +26,11 @@ export const appConfig: ApplicationConfig = {
     // ECharts sob demanda e só com os módulos usados: não pesa no login nem nas telas sem gráfico.
     provideEchartsCore({
       echarts: () => import('./shared/graficos/echarts-enxuto').then((m) => m.default),
+    }),
+    // Só o shell estático vai para o cache (ngsw-config.json); /api nunca: dados de menores e sessão.
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
     }),
   ],
 };

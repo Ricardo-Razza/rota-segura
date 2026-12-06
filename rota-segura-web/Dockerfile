@@ -9,7 +9,9 @@ RUN npx ng build --configuration production
 
 # Estágio 2: nginx servindo os estáticos e repassando /api para o backend.
 FROM nginx:1.29-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Como template, o entrypoint do nginx troca ${TWA_*} pelo ambiente; o filtro deixa $uri e cia. intactos.
+ENV NGINX_ENVSUBST_FILTER=^TWA_ TWA_PACOTE= TWA_SHA256=
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist/rota-segura-web/browser /usr/share/nginx/html
 EXPOSE 80
 # 127.0.0.1 e não localhost: no alpine, localhost resolve para ::1 e o nginx só escuta em IPv4.
