@@ -13,6 +13,8 @@ public enum RecursoCore implements RecursoProtegido {
     ALUNOS("core-alunos", false),
     VEICULOS("core-veiculos", false),
     LEITORES("core-leitores", false),
+    /** {@code GET /escolas/{id}/calendario}: dias do ano letivo de cada escola. */
+    CALENDARIO("core-calendario", false),
     /** {@code GET /veiculos/{id}/posicao}: última posição do rastreador, consultada a cada poucos segundos. */
     POSICAO("core-posicao", true);
 

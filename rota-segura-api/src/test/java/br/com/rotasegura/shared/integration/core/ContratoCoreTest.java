@@ -10,7 +10,9 @@ import br.com.rotasegura.alunos.integration.AlunoDto;
 import br.com.rotasegura.alunos.integration.AlunosDoCore;
 import br.com.rotasegura.dispositivos.integration.DispositivoFacialDto;
 import br.com.rotasegura.dispositivos.integration.DispositivosDoCore;
+import br.com.rotasegura.presenca.integration.CalendarioEscolarDoCore;
 import br.com.rotasegura.shared.integration.core.recurso.AlunoCoreDto;
+import br.com.rotasegura.shared.integration.core.recurso.DiaCalendarioCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.EscolaCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.LeitorCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.PosicaoCoreDto;
@@ -62,7 +64,8 @@ class ContratoCoreTest {
 
     /** Endpoints que o painel chama (GET). */
     private static final List<String> ENDPOINTS = List.of("/v1/situacao", "/v1/alunos", "/v1/alunos/{aluno}",
-            "/v1/veiculos", "/v1/veiculos/{veiculo}/posicao", "/v1/leitores", "/v1/escolas");
+            "/v1/veiculos", "/v1/veiculos/{veiculo}/posicao", "/v1/leitores", "/v1/escolas",
+            "/v1/escolas/{escola}/calendario");
 
     /**
      * Onde o OpenAPI do CORE está errado ou incompleto, conferido na homologação em 2026-12-05 (chave
@@ -84,7 +87,9 @@ class ContratoCoreTest {
             // OpenAPI: sem tipo. Real: texto ("5º ano").
             "TurmaResource.serie", "{\"type\":\"string\"}",
             // OpenAPI: string livre. Os valores são os do SalvarLeitorRequest.
-            "LeitorResource.tipo", "{\"type\":\"string\",\"enum\":[\"veicular\",\"escolar\"]}");
+            "LeitorResource.tipo", "{\"type\":\"string\",\"enum\":[\"veicular\",\"escolar\"]}",
+            // OpenAPI: string sem formato. Real (hml, 2026-12-06): data ISO, ex. "2026-02-02".
+            "DiaCalendarioResource.dia", "{\"type\":\"string\",\"format\":\"date\"}");
 
     private static JsonNode raiz;
 
@@ -102,6 +107,7 @@ class ContratoCoreTest {
         raizes.put(VeiculoCoreDto.class, SCHEMAS + "VeiculoResource");
         raizes.put(LeitorCoreDto.class, SCHEMAS + "LeitorResource");
         raizes.put(EscolaCoreDto.class, SCHEMAS + "EscolaResource");
+        raizes.put(DiaCalendarioCoreDto.class, SCHEMAS + "DiaCalendarioResource");
         raizes.put(PosicaoCoreDto.class, "#" + POSICAO + "/properties/data");
         raizes.put(SituacaoCoreDto.class, "#/paths/~1v1~1situacao/get/responses/200/content/application~1json/schema"
                 + "/properties/data");
@@ -195,6 +201,7 @@ class ContratoCoreTest {
         stub("/api/v1/veiculos/1/posicao", exemplo(raiz.at(POSICAO), "resposta"));
         stub("/api/v1/leitores", exemplo(resposta("/v1/leitores"), "resposta"));
         stub("/api/v1/escolas", lista("/v1/escolas", "EscolaResource"));
+        stub("/api/v1/escolas/1/calendario", exemplo(resposta("/v1/escolas/{escola}/calendario"), "resposta"));
 
         CoreFalso core = new CoreFalso(CORE.baseUrl());
         var alunos = new AlunosDoCore(core.cliente, core.dominios);
@@ -218,6 +225,9 @@ class ContratoCoreTest {
             assertThat(l.escolaLatitude()).isNotNull();
             assertThat(l.veiculoPrefixo()).isNotNull();
         });
+        // O exemplo do OpenAPI tem um dia que cobra presença (booleanos verdadeiros, data fictícia).
+        assertThat(new CalendarioEscolarDoCore(core.cliente).diasLetivos(2026))
+                .hasValueSatisfying(dias -> assertThat(dias).hasSize(1));
         // Os valores de domínio do OpenAPI são todos conhecidos pelo painel.
         assertThat(core.pendencias.vistasNosUltimos(Duration.ofHours(1))).isEmpty();
     }

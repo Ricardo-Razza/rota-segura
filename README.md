@@ -75,8 +75,9 @@ Todas estão comentadas em [`.env.example`](.env.example). Nenhuma chave fica no
 | `SPRING_MAIL_*` | não | SMTP dos relatórios semanais; sem host, o envio é ignorado |
 
 Configurações de domínio (sem segredo) ficam em `rota-segura-api/src/main/resources/application.yml`:
-tipos de leitor (`tipos-leitor`), janela sem chegada, limite de ausência por turno, feriados
-(`calendario.dias-sem-aula`), limites de lotação, mapeamento de etapas, horários de rota.
+tipos de leitor (`tipos-leitor`), janela sem chegada, limite de ausência por turno, limites de lotação,
+mapeamento de etapas, horários de rota. Feriados, recessos e sábados letivos vêm do calendário escolar
+cadastrado no CORE (Cadastros › Calendário); sem o ano gerado, vale segunda a sexta.
 
 ---
 
