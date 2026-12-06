@@ -29,6 +29,6 @@ public class TokenDeServicoCore implements FornecedorDeTokenCore {
         if (token.regionMatches(true, 0, "Bearer ", 0, 7)) {
             token = token.substring(7).strip();
         }
-        return new TokenCore(token, IDENTIDADE);
+        return new TokenCore(token, IDENTIDADE, true);
     }
 }

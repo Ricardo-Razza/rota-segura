@@ -14,8 +14,13 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMoc
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.com.rotasegura.shared.erro.AcessoNegadoException;
 import br.com.rotasegura.shared.erro.ApiExternaIndisponivelException;
+import br.com.rotasegura.shared.erro.ConflitoException;
+import br.com.rotasegura.shared.erro.LimiteDeRequisicoesException;
+import br.com.rotasegura.shared.erro.NaoAutenticadoException;
 import br.com.rotasegura.shared.erro.RecursoNaoEncontradoException;
+import br.com.rotasegura.shared.erro.RequisicaoInvalidaException;
 import br.com.rotasegura.shared.integration.CacheProperties;
 import br.com.rotasegura.shared.integration.ChamadaResiliente;
 import br.com.rotasegura.shared.integration.ColecaoPaginada;
@@ -29,13 +34,13 @@ import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -176,25 +181,122 @@ class ClienteCoreTest {
         assertThat(pagina.temProxima()).isTrue();
     }
 
+    private static void stubErro(int status, String corpo) {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/escolas/7")).willReturn(aResponse().withStatus(status)
+                .withHeader("Content-Type", "application/json").withBody(corpo)));
+    }
+
     @Test
-    void erro401SobeSemRetryESemServirCache() {
-        CORE.stubFor(get(urlPathEqualTo("/api/v1/escolas/7"))
-                .willReturn(aResponse().withStatus(401).withHeader("Content-Type", "application/json")
-                        .withBody(ERRO_401)));
+    void erro401ComTokenDoUsuarioPedeNovoLoginSemRetry() {
+        stubErro(401, ERRO_401);
 
         assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
-                .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+                .isInstanceOfSatisfying(NaoAutenticadoException.class, e -> {
+                    assertThat(e.getCodigo()).isEqualTo("nao_autenticado");
+                    assertThat(e.getMessage()).isEqualTo("Faça login para continuar.");
+                });
         CORE.verify(1, getRequestedFor(urlPathEqualTo("/api/v1/escolas/7")));
     }
 
     @Test
-    void erro404ViraRecursoNaoEncontrado() {
-        CORE.stubFor(get(urlPathEqualTo("/api/v1/escolas/99")).willReturn(aResponse().withStatus(404)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{\"erro\":{\"codigo\":\"nao_encontrado\",\"mensagem\":\"Não encontrado.\"}}")));
+    void erro401ComTokenDeServicoViraFonteIndisponivelENaoDerrubaASessao() {
+        tokenAtual.set(new TokenCore("token-de-servico-ficticio", "servico", true));
+        stubErro(401, ERRO_401);
 
-        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 99, ESCOLA))
-                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOf(ApiExternaIndisponivelException.class);
+        CORE.verify(1, getRequestedFor(urlPathEqualTo("/api/v1/escolas/7")));
+    }
+
+    @Test
+    void erro403ViraAcessoNegadoComOCodigoDoCore() {
+        stubErro(403, "{\"erro\":{\"codigo\":\"sem_permissao\",\"mensagem\":\"Sem permissão para esta escola.\"}}");
+
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOfSatisfying(AcessoNegadoException.class, e -> {
+                    assertThat(e.getCodigo()).isEqualTo("sem_permissao");
+                    assertThat(e.getMessage()).isEqualTo("Sem permissão para esta escola.");
+                });
+    }
+
+    @Test
+    void erro404ViraRecursoNaoEncontradoComOCodigoDoCore() {
+        stubErro(404, "{\"erro\":{\"codigo\":\"nao_encontrado\",\"mensagem\":\"Não encontrado.\"}}");
+
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOfSatisfying(RecursoNaoEncontradoException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("nao_encontrado"));
+    }
+
+    @Test
+    void erro409ViraConflito() {
+        stubErro(409, "{\"erro\":{\"codigo\":\"matricula_ativa\",\"mensagem\":\"Já existe matrícula ativa.\"}}");
+
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOfSatisfying(ConflitoException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("matricula_ativa"));
+    }
+
+    @Test
+    void erro422LevaOsCamposDoContrato() {
+        stubErro(422, """
+                {"erro":{"codigo":"validacao","mensagem":"Há campos inválidos.",
+                 "campos":{"nome":["O nome é obrigatório."],"inep":"O INEP deve ter 8 dígitos."}}}""");
+
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOfSatisfying(RequisicaoInvalidaException.class, e -> {
+                    assertThat(e.isValidacao()).isTrue();
+                    assertThat(e.getCodigo()).isEqualTo("validacao");
+                    assertThat(e.getCampos()).containsEntry("nome", List.of("O nome é obrigatório."))
+                            .containsEntry("inep", List.of("O INEP deve ter 8 dígitos."));
+                });
+    }
+
+    @Test
+    void erro422NoFormatoDoLaravelTambemEhLido() {
+        stubErro(422, "{\"message\":\"Dados inválidos.\",\"errors\":{\"nome\":[\"O nome é obrigatório.\"]}}");
+
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOfSatisfying(RequisicaoInvalidaException.class, e -> {
+                    assertThat(e.getMessage()).isEqualTo("Dados inválidos.");
+                    assertThat(e.getCodigo()).isNull();
+                    assertThat(e.getCampos()).containsEntry("nome", List.of("O nome é obrigatório."));
+                });
+    }
+
+    @Test
+    void erro429RepassaORetryAfterSemNovaTentativa() {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/escolas/7")).willReturn(aResponse().withStatus(429)
+                .withHeader("Content-Type", "application/json").withHeader("Retry-After", "30")
+                .withBody("{\"erro\":{\"codigo\":\"muitas_requisicoes\",\"mensagem\":\"Aguarde.\"}}")));
+
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOfSatisfying(LimiteDeRequisicoesException.class, e -> {
+                    assertThat(e.getAguardar()).isEqualTo(Duration.ofSeconds(30));
+                    assertThat(e.getCodigo()).isEqualTo("muitas_requisicoes");
+                });
+        CORE.verify(1, getRequestedFor(urlPathEqualTo("/api/v1/escolas/7")));
+    }
+
+    @Test
+    void erroSemCorpoUsaMensagemPadrao() {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/escolas/7")).willReturn(aResponse().withStatus(403)));
+
+        assertThatThrownBy(() -> cliente.porId(RecursoCore.ESCOLAS, "/escolas", 7, ESCOLA))
+                .isInstanceOfSatisfying(AcessoNegadoException.class, e -> {
+                    assertThat(e.getMessage()).isEqualTo("Você não tem permissão para esta operação.");
+                    assertThat(e.getCodigo()).isNull();
+                });
+    }
+
+    @Test
+    void erroNaListaPaginadaTambemETraduzido() {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/escolas")).willReturn(aResponse().withStatus(403)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"erro\":{\"codigo\":\"sem_permissao\",\"mensagem\":\"Sem permissão.\"}}")));
+
+        assertThatThrownBy(() -> cliente.todas(RecursoCore.ESCOLAS, "/escolas", PAGINA_ESCOLAS))
+                .isInstanceOf(AcessoNegadoException.class);
     }
 
     @Test

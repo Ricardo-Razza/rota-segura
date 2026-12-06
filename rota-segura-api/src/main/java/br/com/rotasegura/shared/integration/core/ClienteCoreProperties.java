@@ -14,7 +14,7 @@ import org.springframework.validation.annotation.Validated;
  * @param baseUrl      raiz da API, terminando em {@code /api/v1} (ex.: homologação)
  * @param tokenServico token de serviço usado enquanto o login ainda não vem do CORE (Etapa 1); vazio = sem token
  * @param maxPaginas   limite de páginas lidas ao buscar uma coleção inteira
- * @param porPagina    valor de {@code per_page} pedido ao CORE
+ * @param porPagina    valor de {@code per_page} pedido ao CORE (o CORE aceita no máximo 100)
  */
 @Validated
 @ConfigurationProperties("rota-segura.core")
@@ -24,5 +24,5 @@ public record ClienteCoreProperties(
         @NotNull Duration connectTimeout,
         @NotNull Duration readTimeout,
         @Min(1) int maxPaginas,
-        @Min(1) @Max(500) int porPagina) {
+        @Min(1) @Max(100) int porPagina) {
 }

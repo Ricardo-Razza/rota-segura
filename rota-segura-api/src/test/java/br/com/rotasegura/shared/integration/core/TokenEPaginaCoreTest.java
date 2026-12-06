@@ -18,6 +18,8 @@ class TokenEPaginaCoreTest {
         assertThat(servico("token-ficticio").tokenAtual().valor()).isEqualTo("token-ficticio");
         assertThat(servico("Bearer token-ficticio ").tokenAtual().valor()).isEqualTo("token-ficticio");
         assertThat(servico("bearer token-ficticio").tokenAtual().identidade()).isEqualTo(TokenDeServicoCore.IDENTIDADE);
+        assertThat(servico("token-ficticio").tokenAtual().servico()).isTrue();
+        assertThat(new TokenCore("token-ficticio", "usuario-a").servico()).isFalse();
     }
 
     @Test
