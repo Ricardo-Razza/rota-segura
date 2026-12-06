@@ -3,6 +3,9 @@
 rota-segura:
   core:
     base-url: ${ROTA_CORE_BASE_URL:https://core-hml.kntsys.com.br/api/v1}
+    jwt:
+      emissor: ${ROTA_CORE_JWT_EMISSOR:https://core-hml.kntsys.com.br}
+      jwks-uri: ${ROTA_CORE_JWKS_URI:https://core-hml.kntsys.com.br/.well-known/jwks.json}
 
 logging:
   level:

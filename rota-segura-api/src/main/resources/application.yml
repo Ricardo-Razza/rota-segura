@@ -49,6 +49,12 @@ rota-segura:
     read-timeout: 5s
     max-paginas: ${ROTA_CORE_MAX_PAGINAS:200}
     por-pagina: ${ROTA_CORE_POR_PAGINA:100}
+    # JWT do CORE (RS256), validado pela chave pública do JWKS. Vazio = só o login antigo do painel.
+    jwt:
+      emissor: ${ROTA_CORE_JWT_EMISSOR:}
+      jwks-uri: ${ROTA_CORE_JWKS_URI:}
+      # O CORE ainda não tem um aud do painel de gestão (pergunta em aberto); até ter, vale core.
+      audiencia: ${ROTA_CORE_JWT_AUDIENCIA:core}
   # De onde cada feature lê durante a transição: poc | core (ver CLAUDE.md, "Fonte por feature").
   # Presença, leitores, veículos e alunos se cruzam pelos ids e precisam da mesma fonte; a presença ainda não
   # existe no CORE (Etapa 5). permitir-mistura: true libera fontes diferentes só para testar uma tela isolada.
