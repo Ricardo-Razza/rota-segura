@@ -140,12 +140,181 @@ const nulo = (v: string | undefined) => (v === undefined || v.trim() === '' ? nu
                       <button
                         type="button"
                         class="rs-botao rs-botao--pequeno"
-                        (click)="escolhido.set(a.id)"
+                        [attr.aria-expanded]="a.id === escolhido()"
+                        [attr.aria-controls]="'ficha-aluno-' + a.id"
+                        (click)="alternarFicha(a.id)"
                       >
-                        Abrir
+                        {{ a.id === escolhido() ? 'Fechar' : 'Abrir' }}
                       </button>
                     </td>
                   </tr>
+                  @if (a.id === escolhido()) {
+                    <tr class="ficha">
+                      <td colspan="4">
+                        <div class="ramo" [id]="'ficha-aluno-' + a.id">
+                          <rs-chart-card
+                            [titulo]="detalhe.dados()?.nome ?? 'Aluno'"
+                            [estado]="detalhe.estado()"
+                            (tentarDeNovo)="detalhe.recarregar()"
+                          >
+                            @if (detalhe.dados(); as a) {
+                              <div class="detalhe">
+                                <section>
+                                  <h3>Dados</h3>
+                                  <div class="foto">
+                                    @if (fotoLocal()) {
+                                      <img
+                                        [src]="fotoLocal()"
+                                        alt="Foto de cadastro do aluno"
+                                        width="96"
+                                        height="96"
+                                      />
+                                    } @else {
+                                      <span class="rs-nota">{{
+                                        a.tem_foto ? 'Foto restrita' : 'Sem foto'
+                                      }}</span>
+                                    }
+                                    @if (podeEditar()) {
+                                      <label class="rs-botao rs-botao--pequeno">
+                                        Enviar foto
+                                        <input
+                                          class="rs-somente-leitor"
+                                          type="file"
+                                          accept="image/jpeg,image/png"
+                                          (change)="enviarFoto(a, $event)"
+                                        />
+                                      </label>
+                                    }
+                                  </div>
+                                  <dl>
+                                    <dt>Situação</dt>
+                                    <dd>{{ a.situacao === 'ativo' ? 'Ativo' : 'Inativo' }}</dd>
+                                    <dt>Identificador</dt>
+                                    <dd>{{ a.identificador ?? '—' }}</dd>
+                                    <dt>Nascimento</dt>
+                                    <dd>
+                                      {{ a.data_nascimento ? dataBr(a.data_nascimento) : '—' }}
+                                    </dd>
+                                    <dt>CPF</dt>
+                                    <dd>{{ a.cpf ?? '—' }}</dd>
+                                  </dl>
+                                  @if (podeEditar()) {
+                                    <div class="botoes">
+                                      <button
+                                        type="button"
+                                        class="rs-botao rs-botao--pequeno"
+                                        (click)="abrirAluno(a)"
+                                      >
+                                        Editar dados
+                                      </button>
+                                      <button
+                                        type="button"
+                                        class="rs-botao rs-botao--pequeno"
+                                        [class.rs-botao--perigo]="a.situacao === 'ativo'"
+                                        (click)="alternarSituacao(a)"
+                                      >
+                                        {{ a.situacao === 'ativo' ? 'Inativar' : 'Reativar' }}
+                                      </button>
+                                    </div>
+                                  }
+                                </section>
+
+                                <section>
+                                  <h3>Matrículas</h3>
+                                  <ul class="rs-lista">
+                                    @for (m of a.matriculas ?? []; track m.id) {
+                                      <li>
+                                        <span>
+                                          {{ rotuloTurma(m.turma) }}
+                                          <span class="rs-nota">
+                                            desde {{ m.data_inicio ? dataBr(m.data_inicio) : '—' }}
+                                            @if (m.data_fim) {
+                                              até {{ dataBr(m.data_fim) }}
+                                            }
+                                            {{ m.vigente ? '· vigente' : '' }}
+                                          </span>
+                                        </span>
+                                        @if (podeEditar() && !m.data_fim) {
+                                          <button
+                                            type="button"
+                                            class="rs-botao rs-botao--pequeno"
+                                            (click)="abrirEncerrar(m)"
+                                          >
+                                            Encerrar
+                                          </button>
+                                        }
+                                      </li>
+                                    } @empty {
+                                      <li class="rs-nota">Sem matrícula.</li>
+                                    }
+                                  </ul>
+                                  @if (podeEditar()) {
+                                    <button
+                                      type="button"
+                                      class="rs-botao rs-botao--pequeno"
+                                      (click)="abrirMatricula()"
+                                    >
+                                      Matricular / trocar de turma
+                                    </button>
+                                  }
+                                </section>
+
+                                <section>
+                                  <h3>Responsáveis</h3>
+                                  <ul class="rs-lista">
+                                    @for (r of a.responsaveis ?? []; track r.responsavel_id) {
+                                      <li>
+                                        <span>
+                                          {{ r.nome }}
+                                          <span class="rs-nota">
+                                            {{ r.parentesco ?? '' }}
+                                            {{ r.principal ? '· principal' : '' }}
+                                            {{ r.autorizado_retirar ? '· pode retirar' : '' }}
+                                            {{
+                                              r.tem_telefone ? '' : '· sem telefone para o WhatsApp'
+                                            }}
+                                          </span>
+                                        </span>
+                                        @if (podeEditar()) {
+                                          <span class="botoes">
+                                            <button
+                                              type="button"
+                                              class="rs-botao rs-botao--pequeno"
+                                              (click)="abrirResponsavel(r)"
+                                            >
+                                              Editar
+                                            </button>
+                                            <button
+                                              type="button"
+                                              class="rs-botao rs-botao--pequeno rs-botao--perigo"
+                                              (click)="desvincular(a, r)"
+                                            >
+                                              Remover
+                                            </button>
+                                          </span>
+                                        }
+                                      </li>
+                                    } @empty {
+                                      <li class="rs-nota">Sem responsável.</li>
+                                    }
+                                  </ul>
+                                  @if (podeEditar()) {
+                                    <button
+                                      type="button"
+                                      class="rs-botao rs-botao--pequeno"
+                                      (click)="abrirResponsavel(null)"
+                                    >
+                                      Vincular responsável
+                                    </button>
+                                  }
+                                </section>
+                              </div>
+                            }
+                          </rs-chart-card>
+                        </div>
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>
@@ -175,162 +344,6 @@ const nulo = (v: string | undefined) => (v === undefined || v.trim() === '' ? nu
           }
         }
       </rs-chart-card>
-
-      @if (escolhido()) {
-        <rs-chart-card
-          [titulo]="detalhe.dados()?.nome ?? 'Aluno'"
-          [estado]="detalhe.estado()"
-          (tentarDeNovo)="detalhe.recarregar()"
-        >
-          @if (detalhe.dados(); as a) {
-            <div class="detalhe">
-              <section>
-                <h3>Dados</h3>
-                <div class="foto">
-                  @if (fotoLocal()) {
-                    <img
-                      [src]="fotoLocal()"
-                      alt="Foto de cadastro do aluno"
-                      width="96"
-                      height="96"
-                    />
-                  } @else {
-                    <span class="rs-nota">{{ a.tem_foto ? 'Foto restrita' : 'Sem foto' }}</span>
-                  }
-                  @if (podeEditar()) {
-                    <label class="rs-botao rs-botao--pequeno">
-                      Enviar foto
-                      <input
-                        class="rs-somente-leitor"
-                        type="file"
-                        accept="image/jpeg,image/png"
-                        (change)="enviarFoto(a, $event)"
-                      />
-                    </label>
-                  }
-                </div>
-                <dl>
-                  <dt>Situação</dt>
-                  <dd>{{ a.situacao === 'ativo' ? 'Ativo' : 'Inativo' }}</dd>
-                  <dt>Identificador</dt>
-                  <dd>{{ a.identificador ?? '—' }}</dd>
-                  <dt>Nascimento</dt>
-                  <dd>{{ a.data_nascimento ? dataBr(a.data_nascimento) : '—' }}</dd>
-                  <dt>CPF</dt>
-                  <dd>{{ a.cpf ?? '—' }}</dd>
-                </dl>
-                @if (podeEditar()) {
-                  <div class="botoes">
-                    <button
-                      type="button"
-                      class="rs-botao rs-botao--pequeno"
-                      (click)="abrirAluno(a)"
-                    >
-                      Editar dados
-                    </button>
-                    <button
-                      type="button"
-                      class="rs-botao rs-botao--pequeno"
-                      [class.rs-botao--perigo]="a.situacao === 'ativo'"
-                      (click)="alternarSituacao(a)"
-                    >
-                      {{ a.situacao === 'ativo' ? 'Inativar' : 'Reativar' }}
-                    </button>
-                  </div>
-                }
-              </section>
-
-              <section>
-                <h3>Matrículas</h3>
-                <ul class="rs-lista">
-                  @for (m of a.matriculas ?? []; track m.id) {
-                    <li>
-                      <span>
-                        {{ rotuloTurma(m.turma) }}
-                        <span class="rs-nota">
-                          desde {{ m.data_inicio ? dataBr(m.data_inicio) : '—' }}
-                          @if (m.data_fim) {
-                            até {{ dataBr(m.data_fim) }}
-                          }
-                          {{ m.vigente ? '· vigente' : '' }}
-                        </span>
-                      </span>
-                      @if (podeEditar() && !m.data_fim) {
-                        <button
-                          type="button"
-                          class="rs-botao rs-botao--pequeno"
-                          (click)="abrirEncerrar(m)"
-                        >
-                          Encerrar
-                        </button>
-                      }
-                    </li>
-                  } @empty {
-                    <li class="rs-nota">Sem matrícula.</li>
-                  }
-                </ul>
-                @if (podeEditar()) {
-                  <button
-                    type="button"
-                    class="rs-botao rs-botao--pequeno"
-                    (click)="abrirMatricula()"
-                  >
-                    Matricular / trocar de turma
-                  </button>
-                }
-              </section>
-
-              <section>
-                <h3>Responsáveis</h3>
-                <ul class="rs-lista">
-                  @for (r of a.responsaveis ?? []; track r.responsavel_id) {
-                    <li>
-                      <span>
-                        {{ r.nome }}
-                        <span class="rs-nota">
-                          {{ r.parentesco ?? '' }}
-                          {{ r.principal ? '· principal' : '' }}
-                          {{ r.autorizado_retirar ? '· pode retirar' : '' }}
-                          {{ r.tem_telefone ? '' : '· sem telefone para o WhatsApp' }}
-                        </span>
-                      </span>
-                      @if (podeEditar()) {
-                        <span class="botoes">
-                          <button
-                            type="button"
-                            class="rs-botao rs-botao--pequeno"
-                            (click)="abrirResponsavel(r)"
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            class="rs-botao rs-botao--pequeno rs-botao--perigo"
-                            (click)="desvincular(a, r)"
-                          >
-                            Remover
-                          </button>
-                        </span>
-                      }
-                    </li>
-                  } @empty {
-                    <li class="rs-nota">Sem responsável.</li>
-                  }
-                </ul>
-                @if (podeEditar()) {
-                  <button
-                    type="button"
-                    class="rs-botao rs-botao--pequeno"
-                    (click)="abrirResponsavel(null)"
-                  >
-                    Vincular responsável
-                  </button>
-                }
-              </section>
-            </div>
-          }
-        </rs-chart-card>
-      }
     </div>
 
     <rs-gaveta [titulo]="tituloForm()" (enviar)="salvar()">
@@ -495,6 +508,41 @@ const nulo = (v: string | undefined) => (v === undefined || v.trim() === '' ? nu
     }
     tr.escolhido td {
       background: var(--vidro);
+      border-bottom-color: transparent;
+    }
+    /* Ficha do aluno aberta logo abaixo da linha, como um ramo que se desdobra. */
+    tr.ficha > td {
+      padding: 0 10px 14px 18px;
+      background: var(--vidro);
+    }
+    .ramo {
+      position: relative;
+      padding-left: 16px;
+      border-left: 2px solid var(--marca);
+      animation: desdobrar 0.22s ease-out;
+      transform-origin: top;
+    }
+    .ramo::before {
+      content: '';
+      position: absolute;
+      left: -2px;
+      top: 0;
+      width: 12px;
+      height: 18px;
+      border-bottom: 2px solid var(--marca);
+      border-left: 2px solid var(--marca);
+      border-bottom-left-radius: 8px;
+    }
+    @keyframes desdobrar {
+      from {
+        opacity: 0;
+        transform: scaleY(0.92) translateY(-6px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ramo {
+        animation: none;
+      }
     }
     td.acoes {
       text-align: right;
@@ -567,6 +615,11 @@ export class AlunosCadastro {
   protected readonly situacao = signal<'ativo' | 'inativo'>('ativo');
   protected readonly pagina = signal(1);
   protected readonly escolhido = signal<number | null>(null);
+
+  /** Abre a ficha do aluno embaixo da linha; tocar de novo recolhe. */
+  protected alternarFicha(id: number): void {
+    this.escolhido.update((atual) => (atual === id ? null : id));
+  }
   protected readonly fotoLocal = signal<string | null>(null);
 
   protected readonly formulario = signal<Formulario>('aluno');

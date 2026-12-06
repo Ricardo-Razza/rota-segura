@@ -157,6 +157,41 @@ describe('cadastro de alunos', () => {
 
   afterEach(() => http.verify());
 
+  it('abre a ficha logo abaixo da linha do aluno e recolhe ao tocar de novo', async () => {
+    const fixture = TestBed.createComponent(AlunosCadastro);
+    await fixture.whenStable();
+    http
+      .expectOne((r) => r.url === '/api/v1/core/alunos' && r.params.get('situacao') === 'ativo')
+      .flush({ data: [ALUNO], meta: { page: 1, per_page: 15, total: 1 } });
+    http
+      .expectOne((r) => r.url === '/api/v1/core/escolas')
+      .flush({ data: [{ id: 3, nome: 'Escola Fictícia' }] });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const abrir = () =>
+      [...el.querySelectorAll('tbody button')].find((b) =>
+        /Abrir|Fechar/.test(b.textContent ?? ''),
+      ) as HTMLButtonElement;
+
+    expect(abrir().getAttribute('aria-expanded')).toBe('false');
+    abrir().click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/core/alunos/9').flush({ data: ALUNO });
+    await fixture.whenStable();
+
+    const linhas = [...el.querySelectorAll('tbody > tr')];
+    expect(linhas).toHaveLength(2);
+    expect(linhas[1].classList).toContain('ficha');
+    expect(linhas[1].querySelector('#ficha-aluno-9')?.textContent).toContain('Matrículas');
+    expect(abrir().textContent?.trim()).toBe('Fechar');
+    expect(abrir().getAttribute('aria-expanded')).toBe('true');
+
+    abrir().click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('tbody > tr')).toHaveLength(1);
+    expect(abrir().textContent?.trim()).toBe('Abrir');
+  });
+
   it('abre o aluno, matricula numa turma e envia a foto', async () => {
     const fixture = TestBed.createComponent(AlunosCadastro);
     await fixture.whenStable();
