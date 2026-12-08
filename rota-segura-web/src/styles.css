@@ -118,14 +118,6 @@
   color-scheme: light;
 }
 
-/*
- * Modo leve: máquina modesta (ver core/desempenho/modo-leve.ts) ou quem pediu menos transparência no sistema.
- * O vidro vira superfície quase opaca, sem desfoque, que é o efeito que mais pesa na GPU.
- */
-:root[data-leve] {
-  --vidro: var(--vidro-forte);
-  --vidro-desfoque: none;
-}
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --vidro: var(--vidro-forte);
@@ -146,14 +138,25 @@ body {
 }
 
 body {
-  background:
-    var(--fundo-luz) fixed,
-    var(--fundo);
+  background: var(--fundo);
   color: var(--texto);
   font-family: var(--fonte);
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Luz de fundo numa camada fixa própria: o navegador compõe uma vez e só desloca ao rolar.
+ * Com background-attachment: fixed a página inteira era repintada a cada rolagem.
+ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--fundo-luz);
+  pointer-events: none;
 }
 
 h1,
@@ -276,13 +279,20 @@ select {
   border-radius: var(--raio-vidro);
   background: var(--vidro);
   box-shadow: var(--vidro-sombra);
+}
+
+/*
+ * Desfoque só no vidro que fica sobre o mapa. Sobre o fundo liso o desfoque não muda nada na tela,
+ * mas custa GPU em todo quadro; por isso o .rs-vidro comum não desfoca.
+ */
+.rs-vidro--sobre-mapa {
   -webkit-backdrop-filter: var(--vidro-desfoque);
   backdrop-filter: var(--vidro-desfoque);
 }
 
-/* Sem suporte a desfoque, o vidro vira superfície opaca. */
+/* Sem suporte a desfoque, o vidro sobre o mapa vira superfície opaca. */
 @supports not (backdrop-filter: blur(1px)) {
-  .rs-vidro {
+  .rs-vidro--sobre-mapa {
     background: var(--vidro-forte);
   }
 }

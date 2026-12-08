@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, Subscription, map } from 'rxjs';
 import { EstadoCard } from '../../shared/ui/chart-card';
@@ -70,6 +71,7 @@ export function cargaPorChave<K extends string | number, T>(
  */
 export function carga<T>(fonte: () => Observable<T> | null, opcoes: OpcoesCarga<T> = {}): Carga<T> {
   const destroyRef = inject(DestroyRef);
+  const documento = inject(DOCUMENT);
   const dados = signal<T | null>(null);
   const falhou = signal(false);
   const carregando = signal(true);
@@ -77,6 +79,21 @@ export function carga<T>(fonte: () => Observable<T> | null, opcoes: OpcoesCarga<
   const gatilho = signal(0);
   let silenciosa = false;
   let assinatura: Subscription | null = null;
+  /** Texto do último dado aplicado: resposta igual não troca o signal (a tela não redesenha à toa). */
+  let ultimoTexto: string | null = null;
+  /** Recarga silenciosa pedida com uma busca em andamento: roda uma só, quando a atual terminar. */
+  let pendente = false;
+  /** Recarga silenciosa pedida com a aba escondida: roda uma só, quando a aba voltar. */
+  let pendenteOculta = false;
+
+  let buscando = false;
+  const terminou = () => {
+    buscando = false;
+    if (pendente) {
+      pendente = false;
+      api.recarregar(true);
+    }
+  };
 
   effect(() => {
     gatilho();
@@ -84,9 +101,12 @@ export function carga<T>(fonte: () => Observable<T> | null, opcoes: OpcoesCarga<
     untracked(() => {
       assinatura?.unsubscribe();
       assinatura = null;
+      pendente = false;
+      buscando = false;
       if (observavel === null) {
         // Fonte inativa (ex.: nenhum item selecionado): nada a buscar.
         dados.set(null);
+        ultimoTexto = null;
         falhou.set(false);
         carregando.set(false);
         return;
@@ -95,21 +115,40 @@ export function carga<T>(fonte: () => Observable<T> | null, opcoes: OpcoesCarga<
         carregando.set(true);
       }
       silenciosa = false;
+      buscando = true;
       assinatura = observavel.subscribe({
         next: (valor) => {
-          dados.set(valor);
+          const texto = textoDe(valor);
+          if (texto === null || texto !== ultimoTexto || dados() === null) {
+            dados.set(valor);
+            ultimoTexto = texto;
+          }
           falhou.set(false);
           carregando.set(false);
           atualizadoEm.set(new Date());
+          // A primeira resposta libera a recarga enfileirada (fontes que nunca completam também).
+          terminou();
         },
         error: () => {
           falhou.set(true);
           carregando.set(false);
+          terminou();
         },
       });
     });
   });
-  destroyRef.onDestroy(() => assinatura?.unsubscribe());
+
+  const aoMudarVisibilidade = () => {
+    if (!documento.hidden && pendenteOculta) {
+      pendenteOculta = false;
+      api.recarregar(true);
+    }
+  };
+  documento.addEventListener('visibilitychange', aoMudarVisibilidade);
+  destroyRef.onDestroy(() => {
+    assinatura?.unsubscribe();
+    documento.removeEventListener('visibilitychange', aoMudarVisibilidade);
+  });
 
   const estado = computed<EstadoCard>(() => {
     const valor = dados();
@@ -129,17 +168,39 @@ export function carga<T>(fonte: () => Observable<T> | null, opcoes: OpcoesCarga<
     return (opcoes.desatualizado ?? desatualizadoPadrao)(valor) ? 'desatualizado' : 'ok';
   });
 
-  return {
+  const api: Carga<T> = {
     dados: dados.asReadonly(),
     estado,
     atualizadoEm: atualizadoEm.asReadonly(),
     carregando: carregando.asReadonly(),
     recarregar(silencio = false) {
+      if (silencio) {
+        // Eventos ao vivo chegam em rajada: não cancela a busca em curso nem busca com a aba escondida.
+        if (documento.hidden) {
+          pendenteOculta = true;
+          return;
+        }
+        if (buscando) {
+          pendente = true;
+          return;
+        }
+      }
       silenciosa = silencio;
       if (!silencio) {
         dados.set(null);
+        ultimoTexto = null;
       }
       gatilho.update((n) => n + 1);
     },
   };
+  return api;
+}
+
+/** Serializa para comparar respostas; se não der (referência circular etc.), trata como sempre diferente. */
+function textoDe(valor: unknown): string | null {
+  try {
+    return JSON.stringify(valor) ?? null;
+  } catch {
+    return null;
+  }
 }

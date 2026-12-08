@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,8 @@ public class CentralDeEventos {
     public static final String HEARTBEAT = "heartbeat";
     static final int EVENTOS_GUARDADOS = 1000;
     static final long TEMPO_CONEXAO_MS = 30 * 60 * 1000L;
+    /** Conexões ao vivo por usuário (abas, modo TV). Passou disso, a mais antiga é fechada. */
+    static final int CONEXOES_POR_USUARIO = 6;
 
     private static final Logger LOG = LoggerFactory.getLogger(CentralDeEventos.class);
 
@@ -38,6 +41,7 @@ public class CentralDeEventos {
     private final AtomicLong sequencia = new AtomicLong();
     private final Deque<Evento> recentes = new ArrayDeque<>();
     private final List<Assinante> assinantes = new CopyOnWriteArrayList<>();
+    private final List<Consumer<Evento>> ouvintes = new CopyOnWriteArrayList<>();
 
     public CentralDeEventos(ObjectMapper json) {
         this.json = json;
@@ -59,8 +63,14 @@ public class CentralDeEventos {
                 recentes.removeFirst();
             }
         }
+        ouvintes.forEach(o -> o.accept(evento));
         assinantes.forEach(a -> entregar(a, evento));
         return evento;
+    }
+
+    /** Avisa quem guarda respostas montadas (cache) de que algo mudou. Roda antes da entrega aos clientes. */
+    public void aoPublicar(Consumer<Evento> ouvinte) {
+        ouvintes.add(ouvinte);
     }
 
     /** Abre a conexão SSE do usuário e repõe os eventos depois de {@code ultimoId}. */
@@ -78,17 +88,32 @@ public class CentralDeEventos {
     void registrar(Assinante assinante, String ultimoId) {
         Long desde = parse(ultimoId);
         List<Evento> perdidos = new ArrayList<>();
+        List<Assinante> excedentes;
         synchronized (recentes) {
             if (desde != null) {
                 recentes.stream().filter(e -> e.id() > desde).forEach(perdidos::add);
             }
+            excedentes = excedentes(assinante.escopo().usuarioId());
+            assinantes.removeAll(excedentes);
             assinantes.add(assinante);
         }
+        // Fora da trava: fechar a conexão é E/S.
+        excedentes.forEach(Assinante::encerrar);
         perdidos.forEach(e -> entregar(assinante, e));
         if (perdidos.isEmpty()) {
             // Primeiro evento abre o stream no cliente (sem ele o indicador fica "reconectando" até o heartbeat).
             entregar(assinante, new Evento(sequencia.get(), HEARTBEAT, "{}", null, null, false));
         }
+    }
+
+    /** Uma aba esquecida aberta não acumula conexões: abre a nova, fecha a mais antiga do mesmo usuário. */
+    private List<Assinante> excedentes(Long usuarioId) {
+        if (usuarioId == null) {
+            return List.of();
+        }
+        List<Assinante> doUsuario = assinantes.stream().filter(a -> usuarioId.equals(a.escopo().usuarioId())).toList();
+        int sobra = doUsuario.size() - CONEXOES_POR_USUARIO + 1;
+        return sobra > 0 ? doUsuario.subList(0, sobra) : List.of();
     }
 
     @Scheduled(fixedRateString = "${rota-segura.tempo-real.heartbeat:15s}")
@@ -160,6 +185,10 @@ public class CentralDeEventos {
         Escopo escopo();
 
         void enviar(Evento evento) throws IOException;
+
+        /** Fecha a conexão (o cliente reconecta sozinho se a aba ainda estiver aberta). */
+        default void encerrar() {
+        }
     }
 
     private record AssinanteSse(Escopo escopo, SseEmitter emitter) implements Assinante {
@@ -167,6 +196,11 @@ public class CentralDeEventos {
         @Override
         public void enviar(Evento evento) throws IOException {
             emitter.send(SseEmitter.event().id(String.valueOf(evento.id())).name(evento.tipo()).data(evento.dados()));
+        }
+
+        @Override
+        public void encerrar() {
+            emitter.complete();
         }
     }
 }

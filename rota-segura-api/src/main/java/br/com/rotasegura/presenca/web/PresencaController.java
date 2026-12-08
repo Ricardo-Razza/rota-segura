@@ -2,6 +2,7 @@ package br.com.rotasegura.presenca.web;
 
 import br.com.rotasegura.alunos.application.FiltroAlunos;
 import br.com.rotasegura.presenca.application.PresencaService;
+import br.com.rotasegura.shared.web.RespostaEmCache;
 import br.com.rotasegura.presenca.application.PresencaService.PresencaHoje;
 import br.com.rotasegura.presenca.application.PresencaService.PresencaPeriodo;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,6 +27,7 @@ public class PresencaController {
     }
 
     @GetMapping("/hoje")
+    @RespostaEmCache("presenca.hoje")
     @Operation(summary = "Contagem de hoje e lista paginada de quem ainda não chegou à escola.")
     PresencaHoje hoje(FiltroAlunos filtro,
                       @RequestParam(required = false) Integer pagina,
@@ -34,6 +36,7 @@ public class PresencaController {
     }
 
     @GetMapping("/periodo")
+    @RespostaEmCache("presenca.periodo")
     @Operation(summary = "Frequência por dia letivo no período (padrão: últimos 7 dias; máximo 92).")
     PresencaPeriodo periodo(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                             LocalDate dataInicio,

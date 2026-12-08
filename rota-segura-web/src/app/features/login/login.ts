@@ -13,7 +13,7 @@ import { Icone } from '../../shared/ui/icone';
     <main class="pagina">
       <section class="lado">
         <div class="rs-marca marca">
-          <img src="logo.svg" alt="" width="56" height="45" />
+          <img src="logo.png" alt="" width="56" height="45" />
           <span
             ><span class="rs-marca__rota">Rota </span
             ><span class="rs-marca__segura">Segura</span></span

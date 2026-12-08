@@ -119,21 +119,30 @@ export type EstadoCard = 'carregando' | 'vazio' | 'erro' | 'ok' | 'desatualizado
       margin: 0;
     }
     .esqueleto {
+      position: relative;
+      overflow: hidden;
       width: 100%;
       height: 140px;
       border-radius: 8px;
-      background: linear-gradient(
-        90deg,
-        var(--superficie-2) 25%,
-        var(--borda) 50%,
-        var(--superficie-2) 75%
-      );
-      background-size: 200% 100%;
+      background: var(--superficie-2);
+    }
+    /* O brilho anda por transform: a GPU só desloca a camada, sem repintar a cada quadro. */
+    .esqueleto::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, var(--borda), transparent);
+      transform: translateX(-100%);
       animation: brilho 1.4s linear infinite;
     }
     @keyframes brilho {
       to {
-        background-position: -200% 0;
+        transform: translateX(100%);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .esqueleto::after {
+        animation: none;
       }
     }
   `,

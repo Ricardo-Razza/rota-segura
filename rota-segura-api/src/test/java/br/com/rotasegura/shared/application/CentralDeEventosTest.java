@@ -21,6 +21,7 @@ class CentralDeEventosTest {
         final Escopo escopo;
         final List<Evento> recebidos = new ArrayList<>();
         boolean quebrado;
+        boolean encerrado;
 
         Fake(Escopo escopo) {
             this.escopo = escopo;
@@ -37,6 +38,11 @@ class CentralDeEventosTest {
                 throw new IOException("conexão caiu");
             }
             recebidos.add(evento);
+        }
+
+        @Override
+        public void encerrar() {
+            encerrado = true;
         }
 
         List<String> tipos() {
@@ -97,5 +103,36 @@ class CentralDeEventosTest {
         central.heartbeat();
         assertThat(central.conexoes()).isEqualTo(2);
         assertThat(central.conectadosPorPerfil()).containsEntry(Perfil.DIRETOR, 0L);
+    }
+
+    @Test
+    void usuarioComConexoesDemaisPerdeAMaisAntigaENaoOsOutros() {
+        Escopo maria = new Escopo(10L, Perfil.SECRETARIA, Set.of(), Set.of());
+        List<Fake> abas = new ArrayList<>();
+        for (int i = 0; i < CentralDeEventos.CONEXOES_POR_USUARIO; i++) {
+            Fake aba = new Fake(maria);
+            abas.add(aba);
+            central.registrar(aba, null);
+        }
+        Fake outroUsuario = new Fake(new Escopo(11L, Perfil.SECRETARIA, Set.of(), Set.of()));
+        central.registrar(outroUsuario, null);
+        assertThat(abas).noneMatch(a -> a.encerrado);
+
+        Fake novaAba = new Fake(maria);
+        central.registrar(novaAba, null);
+
+        assertThat(abas.get(0).encerrado).isTrue();
+        assertThat(abas.subList(1, abas.size())).noneMatch(a -> a.encerrado);
+        assertThat(outroUsuario.encerrado).isFalse();
+        assertThat(central.conexoes()).isEqualTo(CentralDeEventos.CONEXOES_POR_USUARIO + 1);
+    }
+
+    @Test
+    void ouvintesSabemDeCadaEventoPublicado() {
+        List<String> vistos = new ArrayList<>();
+        central.aoPublicar(e -> vistos.add(e.tipo()));
+        central.publicar("presenca.atualizada", Map.of(), null, null, false);
+        central.heartbeat();
+        assertThat(vistos).containsExactly("presenca.atualizada");
     }
 }

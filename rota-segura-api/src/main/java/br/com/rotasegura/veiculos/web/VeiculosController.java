@@ -1,5 +1,6 @@
 package br.com.rotasegura.veiculos.web;
 
+import br.com.rotasegura.shared.web.RespostaEmCache;
 import br.com.rotasegura.veiculos.application.HistoricoDeRotasService;
 import br.com.rotasegura.veiculos.application.HistoricoDeRotasService.ParadasDoVeiculo;
 import br.com.rotasegura.veiculos.application.HistoricoDeRotasService.TrajetoDoDia;
@@ -37,6 +38,7 @@ public class VeiculosController {
     }
 
     @GetMapping("/status")
+    @RespostaEmCache("veiculos.status")
     @Operation(summary = "Embarcados x esperados (estimado), ocupação, estado e última leitura de cada veículo.")
     StatusDosVeiculos status() {
         return status.status();
@@ -49,6 +51,7 @@ public class VeiculosController {
     }
 
     @GetMapping("/rastreamento")
+    @RespostaEmCache("veiculos.rastreamento")
     @Operation(summary = "GPS ao vivo: posição, rastro do dia e cerca virtual dos veículos no escopo. "
             + "Atualizações chegam pelo evento SSE veiculo.posicao.")
     RastreamentoAoVivo rastreamento() {

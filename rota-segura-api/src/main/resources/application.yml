@@ -11,6 +11,11 @@ server:
 spring:
   application:
     name: rota-segura-api
+  # Requisições em virtual threads: espera de rede (CORE, PoC, banco) não prende thread do Tomcat, então
+  # muitas telas abertas ao mesmo tempo não esgotam o servidor.
+  threads:
+    virtual:
+      enabled: true
   # Sem leitor de multipart: a foto de cadastro passa intacta pelo repasse ao CORE (RepasseAoCore limita o tamanho).
   servlet:
     multipart:
@@ -23,6 +28,13 @@ spring:
     url: ${ROTA_DB_URL}
     username: ${ROTA_DB_USUARIO}
     password: ${ROTA_DB_SENHA}
+    hikari:
+      # O banco próprio só guarda os recursos extras (alertas, rastro, auditoria): poucas conexões bastam.
+      # Com virtual threads, o pool é o limite real de acesso simultâneo ao MySQL.
+      maximum-pool-size: ${ROTA_DB_POOL_MAXIMO:15}
+      minimum-idle: 2
+      connection-timeout: 5s
+      max-lifetime: 30m
   jpa:
     open-in-view: false
     hibernate:
@@ -74,6 +86,8 @@ rota-segura:
     ultimo-valor-ttl: 24h
     # Vencido o TTL, o valor ainda é servido na hora por até este tempo enquanto atualiza em segundo plano.
     janela-revalidacao: 30m
+    # Respostas já montadas das telas ao vivo (resumo, frota, presença), por usuário e filtro. 0s desliga.
+    respostas-ttl: ${ROTA_CACHE_RESPOSTAS_TTL:5s}
   jornada:
     zona: ${ROTA_ZONA:America/Sao_Paulo}
     # Embarcado há mais que isso sem passar no leitor da escola → EMBARCOU_SEM_CHEGADA (crítico).
