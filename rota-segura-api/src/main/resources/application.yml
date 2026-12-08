@@ -33,8 +33,8 @@ spring:
       # Com virtual threads, o pool é o limite real de acesso simultâneo ao MySQL.
       maximum-pool-size: ${ROTA_DB_POOL_MAXIMO:15}
       minimum-idle: 2
-      connection-timeout: 5s
-      max-lifetime: 30m
+      connection-timeout: 5000
+      max-lifetime: 1800000
   jpa:
     open-in-view: false
     hibernate:

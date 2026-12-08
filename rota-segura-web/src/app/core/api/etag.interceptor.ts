@@ -49,7 +49,9 @@ export function criarEtagInterceptor(): HttpInterceptorFn {
       }),
       catchError((erro: unknown) => {
         if (erro instanceof HttpErrorResponse && erro.status === 304 && anterior) {
-          return of(new HttpResponse({ status: 200, body: anterior.corpo, url: erro.url ?? req.url }));
+          return of(
+            new HttpResponse({ status: 200, body: anterior.corpo, url: erro.url ?? req.url }),
+          );
         }
         return throwError(() => erro);
       }),

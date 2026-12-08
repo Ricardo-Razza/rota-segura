@@ -7,12 +7,15 @@ import { simularApi } from './api-simulada';
  * desfoque só sobre o mapa, luz de fundo sem repintar ao rolar e telas abrindo dentro do orçamento.
  * Os números saem no relatório para comparar antes/depois.
  */
-test('máquina fraca: telas dentro do orçamento e sem efeito caro fora do mapa', async ({ page, context }) => {
+test('máquina fraca: telas dentro do orçamento e sem efeito caro fora do mapa', async ({
+  page,
+  context,
+}) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 });
-        // Soma das tarefas longas (> 50 ms): é o que o usuário sente como "travado".
+    // Soma das tarefas longas (> 50 ms): é o que o usuário sente como "travado".
     const janela = window as unknown as { rsTravas: number };
     janela.rsTravas = 0;
     new PerformanceObserver((lista) => {
@@ -32,7 +35,10 @@ test('máquina fraca: telas dentro do orçamento e sem efeito caro fora do mapa'
   });
   page.on('response', async (r) => {
     if (/\.(png|svg)$/.test(new URL(r.url()).pathname)) {
-      bytesImagem.set(new URL(r.url()).pathname, (await r.body().catch(() => Buffer.alloc(0))).length);
+      bytesImagem.set(
+        new URL(r.url()).pathname,
+        (await r.body().catch(() => Buffer.alloc(0))).length,
+      );
     }
   });
 
@@ -47,22 +53,29 @@ test('máquina fraca: telas dentro do orçamento e sem efeito caro fora do mapa'
 
   // Fora do mapa o vidro não desfoca (o desfoque é o que mais pesa sem placa de vídeo) e o fundo não é 'fixed'.
   const efeitos = await page.evaluate(() => ({
-    desfoqueForaDoMapa: [...document.querySelectorAll('.rs-vidro:not(.rs-vidro--sobre-mapa)')].filter(
-      (el) => getComputedStyle(el).backdropFilter !== 'none',
-    ).length,
+    desfoqueForaDoMapa: [
+      ...document.querySelectorAll('.rs-vidro:not(.rs-vidro--sobre-mapa)'),
+    ].filter((el) => getComputedStyle(el).backdropFilter !== 'none').length,
     fundoFixo: getComputedStyle(document.body).backgroundAttachment,
     luzDeFundo: getComputedStyle(document.body, '::before').position,
   }));
   expect(efeitos).toEqual({ desfoqueForaDoMapa: 0, fundoFixo: 'scroll', luzDeFundo: 'fixed' });
 
-  const travasResumo = await page.evaluate(() => (window as unknown as { rsTravas: number }).rsTravas);
+  const travasResumo = await page.evaluate(
+    () => (window as unknown as { rsTravas: number }).rsTravas,
+  );
 
   const inicioFrota = Date.now();
-  await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Frota' }).click();
+  await page
+    .getByRole('navigation', { name: 'Menu principal' })
+    .getByRole('link', { name: 'Frota' })
+    .click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
   const frotaMs = Date.now() - inicioFrota;
-  const travasTotal = await page.evaluate(() => (window as unknown as { rsTravas: number }).rsTravas);
+  const travasTotal = await page.evaluate(
+    () => (window as unknown as { rsTravas: number }).rsTravas,
+  );
 
   test.info().annotations.push({
     type: 'desempenho',
