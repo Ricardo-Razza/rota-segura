@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.IntFunction;
 
 /**
@@ -30,6 +31,8 @@ public final class PaginadorIncremental<T> {
     private final Duration revalidacaoCompleta;
     private final List<List<T>> fechadas = new ArrayList<>();
     private Instant ultimaLeituraCompleta;
+    /** Trava sem synchronized: a leitura espera rede, e synchronized prenderia a thread real (virtual threads). */
+    private final ReentrantLock trava = new ReentrantLock();
 
     public PaginadorIncremental(Duration revalidacaoCompleta) {
         this.revalidacaoCompleta = revalidacaoCompleta;
@@ -41,11 +44,20 @@ public final class PaginadorIncremental<T> {
      *                     rodada continua de onde parou
      * @param agora        hora atual (para a revalidação completa)
      */
-    public synchronized ColecaoPaginada<T> atualizar(IntFunction<PaginaApi<T>> buscarPagina, int maxPaginas,
-                                                     Instant agora) {
+    public ColecaoPaginada<T> atualizar(IntFunction<PaginaApi<T>> buscarPagina, int maxPaginas, Instant agora) {
         if (maxPaginas < 1) {
             throw new IllegalArgumentException("maxPaginas deve ser >= 1");
         }
+        trava.lock();
+        try {
+            return atualizarComTrava(buscarPagina, maxPaginas, agora);
+        } finally {
+            trava.unlock();
+        }
+    }
+
+    private ColecaoPaginada<T> atualizarComTrava(IntFunction<PaginaApi<T>> buscarPagina, int maxPaginas,
+                                                 Instant agora) {
         if (ultimaLeituraCompleta == null || !agora.isBefore(ultimaLeituraCompleta.plus(revalidacaoCompleta))) {
             recomecar(agora);
         }
@@ -60,8 +72,13 @@ public final class PaginadorIncremental<T> {
     }
 
     /** Páginas guardadas como fechadas (para teste e métrica). */
-    public synchronized int paginasFechadas() {
-        return fechadas.size();
+    public int paginasFechadas() {
+        trava.lock();
+        try {
+            return fechadas.size();
+        } finally {
+            trava.unlock();
+        }
     }
 
     private void recomecar(Instant agora) {

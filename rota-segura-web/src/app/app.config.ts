@@ -7,6 +7,7 @@ import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { erroInterceptor } from './core/auth/erro.interceptor';
+import { etagInterceptor } from './core/api/etag.interceptor';
 
 registerLocaleData(localePt);
 
@@ -15,7 +16,8 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     // O de erro fica por fora: só vê a falha depois que o de autenticação tentou renovar a sessão.
-    provideHttpClient(withInterceptors([erroInterceptor, authInterceptor])),
+    // O de ETag fica por dentro: transforma o 304 em resposta antes de qualquer outro ver como erro.
+    provideHttpClient(withInterceptors([erroInterceptor, authInterceptor, etagInterceptor])),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     // ECharts sob demanda e só com os módulos usados: não pesa no login nem nas telas sem gráfico.
     provideEchartsCore({

@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { Observable, Subject, filter, map } from 'rxjs';
 import { API } from '../auth/auth.models';
@@ -16,6 +17,8 @@ export const FETCH = new InjectionToken<typeof fetch>('fetch', {
 export const LIMITE_SEM_EVENTO_MS = 45_000;
 const ESPERA_INICIAL_MS = 1_000;
 const ESPERA_MAXIMA_MS = 30_000;
+/** Aba escondida por este tempo solta a conexão ao vivo; ao voltar, reconecta e repõe o que perdeu. */
+export const PAUSA_OCULTA_MS = 120_000;
 
 /**
  * Tempo real do painel por Server-Sent Events. Usa fetch em stream (e não EventSource) para
@@ -26,6 +29,7 @@ const ESPERA_MAXIMA_MS = 30_000;
 export class SseService {
   private readonly auth = inject(AuthService);
   private readonly fetchFn = inject(FETCH);
+  private readonly documento = inject(DOCUMENT);
   private readonly eventos = new Subject<EventoSse>();
 
   private readonly _estado = signal<EstadoConexao>('desconectado');
@@ -38,6 +42,9 @@ export class SseService {
   private ultimoId: string | null = null;
   private tentativas = 0;
   private ativo = false;
+  private pausado = false;
+  private esperaPausa: ReturnType<typeof setTimeout> | null = null;
+  private readonly aoMudarVisibilidade = () => this.visibilidadeMudou();
 
   readonly estado = this._estado.asReadonly();
   readonly ultimoEventoEm = this._ultimoEventoEm.asReadonly();
@@ -65,11 +72,18 @@ export class SseService {
     }
     this.ativo = true;
     this.relogio = setInterval(() => this.verificarAtraso(), 5_000);
+    this.documento.addEventListener('visibilitychange', this.aoMudarVisibilidade);
     void this.abrir();
   }
 
   desconectar(): void {
     this.ativo = false;
+    this.pausado = false;
+    this.documento.removeEventListener('visibilitychange', this.aoMudarVisibilidade);
+    if (this.esperaPausa) {
+      clearTimeout(this.esperaPausa);
+      this.esperaPausa = null;
+    }
     this.cancelamento?.abort();
     this.cancelamento = null;
     if (this.relogio) {
@@ -81,6 +95,39 @@ export class SseService {
     this.relogio = this.reconexao = null;
     this.tentativas = 0;
     this._estado.set('desconectado');
+  }
+
+  /**
+   * Aba esquecida aberta não segura conexão no servidor nem gasta a máquina: depois de {@link PAUSA_OCULTA_MS}
+   * escondida, a conexão cai; quando a aba volta, reconecta na hora com o Last-Event-ID.
+   */
+  private visibilidadeMudou(): void {
+    if (!this.ativo) {
+      return;
+    }
+    if (this.documento.hidden) {
+      this.esperaPausa ??= setTimeout(() => {
+        this.esperaPausa = null;
+        this.pausado = true;
+        this.cancelamento?.abort();
+        this.cancelamento = null;
+        if (this.reconexao) {
+          clearTimeout(this.reconexao);
+          this.reconexao = null;
+        }
+        this._estado.set('reconectando');
+      }, PAUSA_OCULTA_MS);
+      return;
+    }
+    if (this.esperaPausa) {
+      clearTimeout(this.esperaPausa);
+      this.esperaPausa = null;
+    }
+    if (this.pausado) {
+      this.pausado = false;
+      this.tentativas = 0;
+      void this.abrir();
+    }
   }
 
   private async abrir(): Promise<void> {
@@ -148,6 +195,9 @@ export class SseService {
   }
 
   private verificarAtraso(): void {
+    if (this.pausado) {
+      return;
+    }
     this.agora.set(Date.now());
     const ultimo = this._ultimoEventoEm();
     // Conexão "aberta" mas muda: derruba e reconecta em vez de fingir que está ao vivo.
@@ -162,7 +212,7 @@ export class SseService {
   }
 
   private agendarReconexao(): void {
-    if (!this.ativo || this.reconexao) {
+    if (!this.ativo || this.pausado || this.reconexao) {
       return;
     }
     this._estado.set('reconectando');

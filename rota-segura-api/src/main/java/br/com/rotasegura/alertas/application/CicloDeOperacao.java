@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -45,6 +46,7 @@ public class CicloDeOperacao {
     private final JornadaProperties jornadaProperties;
     private final AlertasProperties propriedades;
     private final List<RegraAlerta> regras;
+    private final ReentrantLock trava = new ReentrantLock();
     private final AlertasService alertas;
     private final CentralDeEventos eventos;
     private final br.com.rotasegura.shared.application.MetricasOperacao metricas;
@@ -83,7 +85,17 @@ public class CicloDeOperacao {
     }
 
     /** Uma rodada completa. Público para os testes chamarem sem esperar o agendamento. */
-    public synchronized ResultadoCiclo executar() {
+    public ResultadoCiclo executar() {
+        // ReentrantLock e não synchronized: o ciclo espera rede, e synchronized prenderia a thread real.
+        trava.lock();
+        try {
+            return executarComTrava();
+        } finally {
+            trava.unlock();
+        }
+    }
+
+    private ResultadoCiclo executarComTrava() {
         Base base = jornadas.carregarBase();
         ContextoAvaliacao contexto = contexto(base);
 

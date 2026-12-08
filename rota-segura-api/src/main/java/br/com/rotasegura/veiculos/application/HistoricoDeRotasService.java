@@ -192,16 +192,20 @@ public class HistoricoDeRotasService {
 
     /** Embarques dos últimos dias letivos de todos os veículos (uma passada nas leituras para todos). */
     private Map<Long, List<Embarque>> embarquesAnteriores(LocalDate hoje) {
-        return embarquesAnteriores.get(hoje, h -> {
-            Base base = jornadas.carregarBase();
-            Map<Long, List<Embarque>> porVeiculo = new HashMap<>();
-            int quantos = Math.max(propriedades.diasCorredor(), propriedades.diasParadas());
-            for (LocalDate dia : calendario.letivosAntes(h, quantos)) {
-                embarquesDoDia(dia, base).forEach((v, lista) ->
-                        porVeiculo.computeIfAbsent(v, x -> new ArrayList<>()).addAll(lista));
-            }
-            return porVeiculo;
-        });
+        // Fora do carregador do Caffeine: o cálculo lê a API, e o carregador roda dentro de trava (virtual threads).
+        Map<Long, List<Embarque>> guardado = embarquesAnteriores.getIfPresent(hoje);
+        if (guardado != null) {
+            return guardado;
+        }
+        Base base = jornadas.carregarBase();
+        Map<Long, List<Embarque>> porVeiculo = new HashMap<>();
+        int quantos = Math.max(propriedades.diasCorredor(), propriedades.diasParadas());
+        for (LocalDate dia : calendario.letivosAntes(hoje, quantos)) {
+            embarquesDoDia(dia, base).forEach((v, lista) ->
+                    porVeiculo.computeIfAbsent(v, x -> new ArrayList<>()).addAll(lista));
+        }
+        embarquesAnteriores.put(hoje, porVeiculo);
+        return porVeiculo;
     }
 
     /** Todo embarque aceito do dia (inclusive o segundo, num embarque duplicado), por veículo. */

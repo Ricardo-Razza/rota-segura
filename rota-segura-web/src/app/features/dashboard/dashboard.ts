@@ -62,7 +62,7 @@ interface LinhaAnoEscolar {
           />
         </div>
 
-        <div class="painel painel--rede rs-vidro" [attr.aria-busy]="resumo.carregando()">
+        <div class="painel painel--rede rs-vidro rs-vidro--sobre-mapa" [attr.aria-busy]="resumo.carregando()">
           <p class="data">{{ hojeExtenso }}</p>
           @switch (resumo.estado()) {
             @case ('carregando') {
@@ -126,7 +126,7 @@ interface LinhaAnoEscolar {
           }
         </div>
 
-        <div class="painel painel--pendencias rs-vidro">
+        <div class="painel painel--pendencias rs-vidro rs-vidro--sobre-mapa">
           <h2>
             Precisa de você
             @if (totalAbertos() > 0) {

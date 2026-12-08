@@ -67,7 +67,7 @@ export function paineisPorEscola(
     <div class="tv">
       <header>
         <span class="rs-marca"
-          ><img src="logo.svg" alt="" width="44" height="35" /><span
+          ><img src="logo.png" alt="" width="44" height="35" /><span
             ><span class="rs-marca__rota">Rota </span
             ><span class="rs-marca__segura">Segura</span></span
           ></span

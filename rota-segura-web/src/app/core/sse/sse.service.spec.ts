@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../auth/auth.service';
-import { FETCH, LIMITE_SEM_EVENTO_MS, SseService } from './sse.service';
+import { FETCH, LIMITE_SEM_EVENTO_MS, PAUSA_OCULTA_MS, SseService } from './sse.service';
 
 /** Stream falso controlado pelo teste: `enviar` empurra texto, `fechar` encerra a conexão. */
 function streamFalso() {
@@ -126,6 +126,48 @@ describe('SseService', () => {
 
     expect(auth.renovar).toHaveBeenCalled();
     expect(servico.estado()).toBe('reconectando');
+  });
+
+  it('aba escondida por 2 min solta a conexão e só reconecta, com Last-Event-ID, quando ela volta', async () => {
+    const primeiro = streamFalso();
+    fetchFalso
+      .mockResolvedValueOnce(primeiro.resposta)
+      .mockImplementation(() => Promise.resolve(streamFalso().resposta));
+    servico.conectar();
+    await vi.advanceTimersByTimeAsync(0);
+    primeiro.enviar('event: jornada.atualizada\nid: 9\ndata: {}\n\n');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const oculto = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(PAUSA_OCULTA_MS + 1_000);
+    const chamadasNaPausa = fetchFalso.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(fetchFalso).toHaveBeenCalledTimes(chamadasNaPausa);
+
+    oculto.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchFalso).toHaveBeenCalledTimes(chamadasNaPausa + 1);
+    const novas = fetchFalso.mock.calls[chamadasNaPausa][1] as RequestInit;
+    expect((novas.headers as Record<string, string>)['Last-Event-ID']).toBe('9');
+    expect(servico.estado()).toBe('online');
+    oculto.mockRestore();
+  });
+
+  it('aba escondida por pouco tempo mantém a mesma conexão', async () => {
+    fetchFalso.mockResolvedValue(streamFalso().resposta);
+    servico.conectar();
+    await vi.advanceTimersByTimeAsync(0);
+    const oculto = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    oculto.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    expect((fetchFalso.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(false);
+    oculto.mockRestore();
   });
 
   it('desconectar para tudo', async () => {

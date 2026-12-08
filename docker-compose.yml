@@ -5,6 +5,10 @@ name: rota-segura
 services:
   db:
     image: mysql:8.4
+    # Limites: num servidor modesto, um serviço não pode tomar a máquina dos outros. Ajuste por variável.
+    mem_limit: ${ROTA_DB_MEMORIA:-768m}
+    cpus: ${ROTA_DB_CPUS:-1.0}
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: rota_segura
       MYSQL_USER: ${ROTA_DB_USUARIO:-rota_segura}
@@ -23,6 +27,10 @@ services:
 
   api:
     build: ./rota-segura-api
+    # A JVM usa 75% deste limite (MaxRAMPercentage no Dockerfile).
+    mem_limit: ${ROTA_API_MEMORIA:-1g}
+    cpus: ${ROTA_API_CPUS:-2.0}
+    restart: unless-stopped
     # Sem env_file: no Portainer (deploy por repositório) não existe .env nem stack.env. Cada variável vem da
     # substituição ${...} (variáveis da stack no Portainer, ou o .env local no docker compose).
     environment:
@@ -58,6 +66,8 @@ services:
       ROTA_INDICE_RESPONSAVEIS: ${ROTA_INDICE_RESPONSAVEIS:-true}
       ROTA_RASTREAMENTO_HABILITADO: ${ROTA_RASTREAMENTO_HABILITADO:-true}
       ROTA_RASTREAMENTO_INTERVALO: ${ROTA_RASTREAMENTO_INTERVALO:-5s}
+      ROTA_CACHE_RESPOSTAS_TTL: ${ROTA_CACHE_RESPOSTAS_TTL:-5s}
+      ROTA_DB_POOL_MAXIMO: ${ROTA_DB_POOL_MAXIMO:-15}
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
@@ -77,6 +87,9 @@ services:
 
   web:
     build: ./rota-segura-web
+    mem_limit: ${ROTA_WEB_MEMORIA:-128m}
+    cpus: ${ROTA_WEB_CPUS:-0.5}
+    restart: unless-stopped
     ports:
       - "8081:80"
     depends_on:
