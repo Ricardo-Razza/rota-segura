@@ -38,6 +38,10 @@ jobs:
             echo "::notice::O OpenAPI do CORE mudou desde a cópia versionada. Atualize docs/core-openapi.json."
             git diff --stat -- docs/core-openapi.json
           fi
+      # O Maven Central às vezes recusa o download nos runners do GitHub: tenta de novo antes de falhar.
+      - name: Baixar o Maven
+        working-directory: rota-segura-api
+        run: for i in 1 2 3 4 5; do ./mvnw -v && exit 0; sleep $((i * 10)); done; exit 1
       - name: Testes de contrato
         working-directory: rota-segura-api
         run: ./mvnw -B test -Dtest='ContratoCoreTest,DominiosDoCoreTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true
