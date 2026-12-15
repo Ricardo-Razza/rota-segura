@@ -338,6 +338,12 @@ describe('aba de frequência', () => {
     expect(tela.textContent).toContain('Ainda não há frequência no período de comparação.');
   });
 
+  it('sem etapas configuradas não mostra o quadro por etapa', async () => {
+    const tela = await abrirTela({ etapasConfiguradas: false });
+    expect(tela.textContent).not.toContain('Por etapa');
+    expect(tela.textContent).toContain('Por turno');
+  });
+
   it('sem comparação escolhida pede um período', async () => {
     const tela = await abrirTela({ referencia: null });
     expect(tela.textContent).toContain('escolha um período para comparar');

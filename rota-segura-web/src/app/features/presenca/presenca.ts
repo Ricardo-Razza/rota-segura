@@ -270,6 +270,9 @@ export class Presenca {
             name: JORNADA[e].rotulo,
             value: v,
             itemStyle: { color: cor(CORES[e]) },
+            // Zero já aparece na legenda; em volta do gráfico só embola.
+            label: { show: v > 0 },
+            labelLine: { show: v > 0 },
           })),
         },
       ],

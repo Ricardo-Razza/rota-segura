@@ -132,20 +132,23 @@ export function iniciais(nome: string | null | undefined): string {
 
       <div class="acoes">
         <rs-indicador-conexao class="so-largo" />
-        <button
-          type="button"
-          class="acao acao--filtros"
-          (click)="painel().abrir()"
-          [attr.aria-label]="
-            filtrosAtivos() ? 'Filtros, ' + filtrosAtivos() + ' ativos' : 'Abrir filtros'
-          "
-        >
-          <rs-icone nome="filtro" />
-          <span class="so-largo">Filtros</span>
-          @if (filtrosAtivos()) {
-            <span class="contador">{{ filtrosAtivos() }}</span>
-          }
-        </button>
+        <!-- Análises tem os próprios filtros, que já incluem estes. -->
+        @if (!url().startsWith('/analises')) {
+          <button
+            type="button"
+            class="acao acao--filtros"
+            (click)="painel().abrir()"
+            [attr.aria-label]="
+              filtrosAtivos() ? 'Filtros, ' + filtrosAtivos() + ' ativos' : 'Abrir filtros'
+            "
+          >
+            <rs-icone nome="filtro" />
+            <span class="so-largo">Filtros</span>
+            @if (filtrosAtivos()) {
+              <span class="contador">{{ filtrosAtivos() }}</span>
+            }
+          </button>
+        }
         <button
           type="button"
           class="acao"

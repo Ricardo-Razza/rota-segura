@@ -68,7 +68,7 @@ function svgIcone(nome: NomeIcone): string {
           {{
             l.incompleto
               ? 'Parte dos locais não pôde ser lida agora.'
-              : 'Locais do último dado disponível (API externa fora do ar).'
+              : 'Mostrando os últimos locais recebidos: o servidor da rede não respondeu.'
           }}
         </p>
       }

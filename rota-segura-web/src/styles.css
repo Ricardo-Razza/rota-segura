@@ -250,6 +250,11 @@ select {
   background: var(--superficie);
 }
 
+.rs-campo[type='search'] {
+  width: 260px;
+  max-width: 100%;
+}
+
 .rs-campo:focus-visible {
   border-color: var(--foco);
 }

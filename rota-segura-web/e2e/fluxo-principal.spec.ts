@@ -20,6 +20,10 @@ test('login, jornada, perfil do aluno, alerta resolvido e CSV exportado', async 
   // Dashboard
   await expect(page.getByRole('heading', { level: 1, name: 'Resumo da rede' })).toBeVisible();
   await expect(page.getByRole('cell', { name: '3º ano' })).toBeVisible();
+  // Quadros sem dados não aparecem
+  await expect(page.getByRole('heading', { name: 'Matrículas por ano escolar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Frequência por etapa/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Indicadores sensíveis/ })).toHaveCount(0);
 
   // Jornada: o aluno embarcado aparece no card e abre o painel lateral
   await expect(menu.getByRole('link', { name: 'Agora' })).toHaveAttribute('aria-current', 'page');
@@ -74,6 +78,8 @@ test('login, jornada, perfil do aluno, alerta resolvido e CSV exportado', async 
   await menu.getByRole('link', { name: 'Análises' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Análises' })).toBeVisible();
   await expect(page.getByText('frequência média · antes 87,1%')).toBeVisible();
+  // Análises tem os próprios filtros: o botão do topo some para não haver dois.
+  await expect(page.getByRole('button', { name: /filtros/i })).toHaveCount(1);
   await page.getByRole('button', { name: /^Filtros/ }).click();
   const gaveta = page.getByRole('dialog', { name: 'Filtros' });
   await gaveta.getByRole('button', { name: 'Fundamental' }).click();
