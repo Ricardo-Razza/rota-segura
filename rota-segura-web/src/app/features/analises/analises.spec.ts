@@ -282,7 +282,7 @@ describe('tela de Análises', () => {
 });
 
 describe('aba de frequência', () => {
-  async function abrir(abaixoDoLimite: AnaliseFrequencia['abaixoDoLimite']): Promise<string> {
+  async function abrirTela(parcial: Partial<AnaliseFrequencia>): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -301,7 +301,7 @@ describe('aba de frequência', () => {
       frequencia: { atual: 62.5, anterior: null, variacao: null },
       diasLetivos: 2,
       alunosAvaliados: 4,
-      abaixoDoLimite,
+      abaixoDoLimite: null,
       limiteRisco: 75,
       serie: [],
       serieReferencia: [],
@@ -312,13 +312,18 @@ describe('aba de frequência', () => {
       etapasConfiguradas: true,
       desatualizado: false,
       incompleto: false,
+      ...parcial,
     };
     TestBed.inject(HttpTestingController)
       .expectOne((r) => r.url.endsWith('/analises/frequencia'))
       .flush(resposta);
     await fixture.whenStable();
     fixture.detectChanges();
-    const cartoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('rs-indicador')];
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  async function abrir(abaixoDoLimite: AnaliseFrequencia['abaixoDoLimite']): Promise<string> {
+    const cartoes = [...(await abrirTela({ abaixoDoLimite })).querySelectorAll('rs-indicador')];
     return cartoes.find((c) => c.textContent?.includes('abaixo de 75%'))?.textContent ?? '';
   }
 
@@ -326,6 +331,16 @@ describe('aba de frequência', () => {
     const cartao = await abrir(null);
     expect(cartao).toContain('ainda não disponível');
     expect(cartao).toContain('—');
+  });
+
+  it('período de comparação sem frequência avisa que faltam dados, em vez de pedir um período', async () => {
+    const tela = await abrirTela({ referencia: { inicio: '2026-12-10', fim: '2026-12-11' } });
+    expect(tela.textContent).toContain('Ainda não há frequência no período de comparação.');
+  });
+
+  it('sem comparação escolhida pede um período', async () => {
+    const tela = await abrirTela({ referencia: null });
+    expect(tela.textContent).toContain('escolha um período para comparar');
   });
 
   it('com frequência por aluno mostra a contagem', async () => {

@@ -77,7 +77,7 @@ import { IndicadorAnalise } from './indicador';
       <rs-chart-card
         titulo="Quem mais mudou"
         [estado]="estadoVariacao()"
-        mensagemVazio="Sem comparação: escolha um período para comparar."
+        [mensagemVazio]="semComparacao()"
         (tentarDeNovo)="dados.recarregar()"
       >
         @if (a) {
@@ -225,6 +225,12 @@ export class AbaFrequencia {
     tomDaFaixa(
       this.dados.dados()?.porEscola.length ? faixa(this.dados.dados()!.frequencia.atual) : null,
     ),
+  );
+
+  protected readonly semComparacao = computed(() =>
+    this.dados.dados()?.referencia
+      ? 'Ainda não há frequência no período de comparação.'
+      : 'Sem comparação: escolha um período para comparar.',
   );
 
   /** "Quem mais mudou" só faz sentido com comparação e ao menos uma escola com variação. */

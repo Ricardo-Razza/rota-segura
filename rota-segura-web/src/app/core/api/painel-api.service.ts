@@ -26,7 +26,6 @@ import {
   LocaisDoDia,
   RastreamentoAoVivo,
   RastreioVeiculo,
-  ResultadoSincronizacao,
   ResumoAlertas,
   ResumoDashboard,
   SaudeDosLeitores,
@@ -195,17 +194,6 @@ export class PainelApi {
       ...LEITURA,
       params: params({ anoLetivo }),
     });
-  }
-
-  sincronizarAlunos(): Observable<ResultadoSincronizacao> {
-    return this.http.post<ResultadoSincronizacao>(`${API}/alunos/sincronizar`, null);
-  }
-
-  ultimaSincronizacao(): Observable<ResultadoSincronizacao | null> {
-    return this.http.get<ResultadoSincronizacao | null>(
-      `${API}/alunos/sincronizacao/ultima`,
-      LEITURA,
-    );
   }
 
   // ----- Relatórios

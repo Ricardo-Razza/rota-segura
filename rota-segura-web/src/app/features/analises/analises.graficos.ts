@@ -71,7 +71,7 @@ export function linhaEvolucao(a: AnaliseFrequencia): Opcoes {
       z: 3,
     },
   ];
-  if (a.serieReferencia.length) {
+  if (a.serieReferencia.some((p) => p.frequencia !== null)) {
     series.push({
       name: 'Comparação',
       type: 'line',

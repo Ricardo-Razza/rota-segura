@@ -61,6 +61,18 @@ describe('tema do ECharts', () => {
     expect(tema.categoryAxis.axisLabel.color).toBe(TOKENS.textoSuave);
   });
 
+  it('eixo de valores usa o milhar brasileiro e o rótulo da barra tem cor, para não ganhar contorno', () => {
+    const tema = temaEcharts(TOKENS) as {
+      valueAxis: { axisLabel: { formatter: (v: number) => string } };
+      bar: { label: { color: string } };
+      line: { label: { color: string } };
+    };
+
+    expect(tema.valueAxis.axisLabel.formatter(1400)).toBe('1.400');
+    expect(tema.bar.label.color).toBe(TOKENS.texto);
+    expect(tema.line.label.color).toBe(TOKENS.texto);
+  });
+
   it('lê os tokens das variáveis CSS do elemento', () => {
     const elemento = document.createElement('div');
     elemento.style.setProperty('--texto', ' #101828 ');

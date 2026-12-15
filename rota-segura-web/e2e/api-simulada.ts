@@ -679,7 +679,6 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
         incompleto: false,
       });
     }
-    if (caminho === '/alunos/sincronizacao/ultima') return json(null);
     if (caminho === '/cadastro/pendencias') {
       return json({
         anoLetivo: ANO,

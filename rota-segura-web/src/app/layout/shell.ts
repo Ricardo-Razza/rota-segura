@@ -76,9 +76,9 @@ function caminho(url: string): string {
   return url.split(/[?#]/)[0] || '/';
 }
 
-/** Iniciais do usuário do painel (servidor da secretaria), para o avatar. */
+/** Iniciais do usuário do painel (servidor da secretaria), para o avatar. Ignora o que vier entre parênteses. */
 export function iniciais(nome: string | null | undefined): string {
-  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  const partes: string[] = (nome ?? '').replace(/\([^)]*\)?/g, ' ').match(/\p{L}+/gu) ?? [];
   if (partes.length === 0) {
     return '?';
   }
@@ -538,9 +538,33 @@ export function iniciais(nome: string | null | undefined): string {
       outline: none;
     }
 
-    @media (max-width: 1180px) {
+    /* Aperta o menu antes de esconder os textos: sem isso o último destino saía cortado em 1440 px. */
+    @media (max-width: 1500px) {
+      .topo {
+        gap: 10px;
+      }
+      .nav a {
+        gap: 6px;
+        padding: 9px 10px;
+      }
+      kbd {
+        display: none;
+      }
+    }
+    @media (max-width: 1340px) {
       .marca__nome,
       .so-largo {
+        display: none;
+      }
+    }
+
+    /* Tablet: só o texto dos destinos, para caberem todos. */
+    @media (min-width: 761px) and (max-width: 1040px) {
+      .nav a {
+        padding: 9px 5px;
+        font-size: 13px;
+      }
+      .nav rs-icone {
         display: none;
       }
     }
@@ -565,7 +589,8 @@ export function iniciais(nome: string | null | undefined): string {
         bottom: calc(8px + env(safe-area-inset-bottom));
         z-index: 30;
         justify-content: space-around;
-        padding: 6px;
+        gap: 2px;
+        padding: 6px 4px;
         border: 1px solid var(--vidro-borda);
         border-radius: 22px;
         background: var(--vidro-forte);
@@ -575,8 +600,9 @@ export function iniciais(nome: string | null | undefined): string {
         flex: 1;
         flex-direction: column;
         gap: 2px;
-        padding: 7px 4px;
-        font-size: 11px;
+        padding: 7px 0;
+        font-size: 10px;
+        letter-spacing: -0.01em;
       }
       .nav a.ativo {
         background: none;
