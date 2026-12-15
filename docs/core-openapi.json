@@ -2,8 +2,8 @@
   "openapi": "3.1.2",
   "info": {
     "title": "Rota Segura CORE · API v1",
-    "version": "2026.12.14-afd5b6d",
-    "description": "API v1 do **Rota Segura CORE**, consumida pelo sistema de gestão, pelo portal dos pais e pelo serviço de transporte.\n\n- Produção: `https://api.rotasegurabr.com.br/api/v1` · Homologação: `https://api-hml.rotasegurabr.com.br/api/v1`\n- Toda chamada leva `Authorization: Bearer <token>` (exceto `/situacao`).\n- Erro sempre no formato `{\"erro\": {\"codigo\", \"mensagem\", \"campos\"}}`.\n- Listas: `?page=&per_page=` → `{\"data\": [...], \"meta\": {...}}`. Datas em ISO 8601 com fuso. Campos em português.\n\nConvenções completas: `docs/contrato-api-v1.md` no repositório do CORE."
+    "version": "2026.12.15-7ffd9c3",
+    "description": "API v1 do **Rota Segura CORE**, consumida pelo sistema de gestão, pelo portal dos pais e pelo serviço de transporte.\n\n- Produção: `https://erp.ltgescolar.com.br/api/v1` · Homologação: `https://core-hml.kntsys.com.br/api/v1`\n- Toda chamada leva `Authorization: Bearer <token>` (exceto `/situacao`).\n- Erro sempre no formato `{\"erro\": {\"codigo\", \"mensagem\", \"campos\"}}`.\n- Listas: `?page=&per_page=` → `{\"data\": [...], \"meta\": {...}}`. Datas em ISO 8601 com fuso. Campos em português.\n\nConvenções completas: `docs/contrato-api-v1.md` no repositório do CORE."
   },
   "servers": [
     {
@@ -407,7 +407,7 @@
     "/v1/responsavel/filhos/{filho}/hoje": {
       "get": {
         "operationId": "v1.responsavel.filhos.hoje",
-        "description": "semana[].marca: presenca, atraso, falta, sem_aula, hoje, futuro, ou null em dia com\naula ainda sem consolidação. previsao: null até o serviço de transporte (D6).",
+        "description": "semana[].marca: presenca, atraso, falta, sem_aula, hoje, futuro, ou null em dia com\naula ainda sem consolidação; hoje sem aula vem como sem_aula. previsao: null até o\nserviço de transporte (D6).\n\nsem_aula_hoje: null em dia com aula; senão {motivo, descricao}, com motivo feriado,\nrecesso, aulas_suspensas, fim_de_semana ou outro, e descricao do calendário da\nescola (ou null).",
         "summary": "Resumo do dia: leituras de hoje, semana (segunda a sexta) e o último aviso",
         "tags": [
           "Responsável: filhos"
@@ -526,6 +526,69 @@
                         "previsao": {
                           "type": "null"
                         },
+                        "sem_aula_hoje": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "feriado",
+                                    "recesso",
+                                    "aulas_suspensas",
+                                    "outro"
+                                  ]
+                                },
+                                "descricao": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "motivo",
+                                "descricao"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "motivo": {
+                                  "type": "string",
+                                  "const": "outro"
+                                },
+                                "descricao": {
+                                  "type": "null"
+                                }
+                              },
+                              "required": [
+                                "motivo",
+                                "descricao"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "motivo": {
+                                  "type": "string",
+                                  "const": "fim_de_semana"
+                                },
+                                "descricao": {
+                                  "type": "null"
+                                }
+                              },
+                              "required": [
+                                "motivo",
+                                "descricao"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "semana": {
                           "type": "array",
                           "items": {
@@ -542,9 +605,9 @@
                                   {
                                     "type": "string",
                                     "enum": [
+                                      "sem_aula",
                                       "hoje",
-                                      "futuro",
-                                      "sem_aula"
+                                      "futuro"
                                     ]
                                   }
                                 ]
@@ -593,6 +656,7 @@
                         "data",
                         "leituras",
                         "previsao",
+                        "sem_aula_hoje",
                         "semana",
                         "ultimo_aviso"
                       ]
