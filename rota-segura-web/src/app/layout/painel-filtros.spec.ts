@@ -103,6 +103,8 @@ describe('Shell: utilitários', () => {
     expect(iniciais('Gestora Fictícia')).toBe('GF');
     expect(iniciais('  maria  ')).toBe('M');
     expect(iniciais(null)).toBe('?');
+    expect(iniciais('Gestora (homologação)')).toBe('G');
+    expect(iniciais('Gestora Fictícia (')).toBe('GF');
   });
 
   it('todo destino do menu tem ícone conhecido', () => {

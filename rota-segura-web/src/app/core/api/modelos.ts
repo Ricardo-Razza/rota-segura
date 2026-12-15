@@ -402,16 +402,6 @@ export interface Pendencias {
   incompleto: boolean;
 }
 
-export interface ResultadoSincronizacao {
-  id: number;
-  usuarioId: number;
-  iniciadoEm: string;
-  concluidoEm: string | null;
-  sucesso: boolean;
-  httpStatus: number | null;
-  erroTipo: string | null;
-}
-
 export interface OpcoesDeFiltro {
   anoLetivo: number;
   escolas: { id: number; nome: string }[];

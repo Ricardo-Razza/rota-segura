@@ -14,10 +14,7 @@ import { Observable, Subscription, debounceTime } from 'rxjs';
 import { carga } from '../../core/api/carga';
 import { AlunoComSituacao, ListaDeAlunos, TipoPendencia } from '../../core/api/modelos';
 import { PainelApi } from '../../core/api/painel-api.service';
-import { AuthService } from '../../core/auth/auth.service';
 import { FiltrosStore } from '../../core/filtros/filtros.store';
-import { ToastService } from '../../core/toast/toast.service';
-import { dataHora } from '../../shared/formato';
 import { ChartCard } from '../../shared/ui/chart-card';
 import { FilterChips, OpcaoChip } from '../../shared/ui/filter-chips';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -31,7 +28,7 @@ const PENDENCIA: Record<TipoPendencia, string> = {
   SEM_RESPONSAVEL: 'Sem responsável',
 };
 
-/** Alunos: lista com busca e rolagem virtual, pendências de cadastro e sincronização com a API. */
+/** Alunos: lista com busca e rolagem virtual e pendências de cadastro. */
 @Component({
   selector: 'rs-alunos',
   imports: [ChartCard, StatusBadge, FilterChips, RouterLink, ScrollingModule],
@@ -40,28 +37,6 @@ const PENDENCIA: Record<TipoPendencia, string> = {
     <div class="rs-pagina">
       <div class="rs-pagina__topo">
         <h1>Alunos</h1>
-        @if (podeSincronizar()) {
-          <div class="rs-pagina__acoes">
-            @if (ultima(); as u) {
-              <span class="rs-nota">
-                Última sincronização {{ dataHora(u.concluidoEm || u.iniciadoEm) }} ·
-                {{
-                  u.sucesso
-                    ? 'concluída'
-                    : 'falhou' + (u.httpStatus ? ' (HTTP ' + u.httpStatus + ')' : '')
-                }}
-              </span>
-            }
-            <button
-              type="button"
-              class="rs-botao rs-botao--primario"
-              [disabled]="sincronizando()"
-              (click)="confirmarSincronizacao()"
-            >
-              {{ sincronizando() ? 'Sincronizando…' : 'Sincronizar alunos' }}
-            </button>
-          </div>
-        }
       </div>
 
       <div class="rs-abas" role="tablist" aria-label="Seções">
@@ -234,18 +209,14 @@ const PENDENCIA: Record<TipoPendencia, string> = {
 export class Alunos {
   private readonly api = inject(PainelApi);
   private readonly filtros = inject(FiltrosStore);
-  private readonly auth = inject(AuthService);
-  private readonly toasts = inject(ToastService);
 
   protected readonly jornada = JORNADA;
   protected readonly pendencia = PENDENCIA;
-  protected readonly dataHora = dataHora;
 
   protected readonly aba = signal<Aba>('lista');
   protected readonly termo = signal('');
   protected readonly turno = signal<string | null>(null);
   protected readonly tipoPendencia = signal<string[]>([]);
-  protected readonly sincronizando = signal(false);
 
   private readonly paginas = signal<AlunoComSituacao[]>([]);
   private readonly totalServidor = signal(0);
@@ -260,7 +231,6 @@ export class Alunos {
 
   protected readonly itens = this.paginas.asReadonly();
   protected readonly total = this.totalServidor.asReadonly();
-  protected readonly podeSincronizar = computed(() => this.auth.pode('alunos.editar'));
   protected readonly turnos = computed(() =>
     [
       ...new Set(
@@ -313,13 +283,6 @@ export class Alunos {
     }));
   });
 
-  protected readonly ultima = signal<{
-    iniciadoEm: string;
-    concluidoEm: string | null;
-    sucesso: boolean;
-    httpStatus: number | null;
-  } | null>(null);
-
   constructor() {
     toObservable(this.termo)
       .pipe(debounceTime(300), takeUntilDestroyed())
@@ -332,12 +295,6 @@ export class Alunos {
       this.turno();
       untracked(() => this.recarregar());
     });
-
-    if (this.podeSincronizar()) {
-      this.api
-        .ultimaSincronizacao()
-        .subscribe({ next: (u) => this.ultima.set(u), error: () => undefined });
-    }
   }
 
   protected porId = (_: number, item: AlunoComSituacao) => item.aluno.id;
@@ -356,33 +313,6 @@ export class Alunos {
     if (indice + 30 >= this.paginas().length && this.paginas().length < this.totalServidor()) {
       this.carregarPagina();
     }
-  }
-
-  protected confirmarSincronizacao(): void {
-    if (
-      !confirm(
-        'Sincronizar o cadastro de alunos com a fonte de dados agora? A operação fica registrada em seu nome.',
-      )
-    ) {
-      return;
-    }
-    this.sincronizando.set(true);
-    this.api.sincronizarAlunos().subscribe({
-      next: (r) => {
-        this.sincronizando.set(false);
-        this.ultima.set(r);
-        if (r.sucesso) {
-          this.toasts.mostrar('Sincronização concluída.', 'sucesso');
-          this.recarregar();
-        } else {
-          this.toasts.mostrar(
-            `A sincronização falhou${r.httpStatus ? ` (HTTP ${r.httpStatus})` : ''}.`,
-            'critico',
-          );
-        }
-      },
-      error: () => this.sincronizando.set(false),
-    });
   }
 
   private carregarPagina(): void {

@@ -54,10 +54,14 @@ export function temaEcharts(t: TokensDeTema): Record<string, unknown> {
       textStyle: { color: t.texto },
     },
     categoryAxis: eixo,
-    valueAxis: eixo,
+    valueAxis: {
+      ...eixo,
+      axisLabel: { ...eixo.axisLabel, formatter: (v: number) => v.toLocaleString('pt-BR') },
+    },
     timeAxis: eixo,
-    line: { symbolSize: 6, lineStyle: { width: 2 } },
-    bar: { itemStyle: { borderRadius: 4 } },
+    // Rótulo sem cor definida ganha do ECharts um contorno claro que borra o texto no tema escuro.
+    line: { symbolSize: 6, lineStyle: { width: 2 }, label: { color: t.texto } },
+    bar: { itemStyle: { borderRadius: 4 }, label: { color: t.texto } },
     pie: { itemStyle: { borderColor: t.superficie, borderWidth: 2 }, label: { color: t.texto } },
     markLine: { label: { color: t.texto }, lineStyle: { color: t.textoSuave } },
   };
