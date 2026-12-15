@@ -111,10 +111,7 @@ public class ClienteCore {
     private <T> PaginaCore<T> getPagina(RecursoCore recurso, TokenCore token, String caminho, int pagina,
                                         ParameterizedTypeReference<PaginaCore<T>> tipo) {
         PaginaCore<T> corpo = traduzindoErros(recurso, token.servico(), () -> restClient.get()
-                .uri(uri -> uri.path(caminho)
-                        .queryParam("page", pagina)
-                        .queryParam("per_page", props.porPagina())
-                        .build())
+                .uri(caminho + (caminho.contains("?") ? "&" : "?") + "page=" + pagina + "&per_page=" + props.porPagina())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
                 .retrieve()
                 .body(tipo));

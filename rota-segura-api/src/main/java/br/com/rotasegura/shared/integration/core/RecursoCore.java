@@ -15,8 +15,10 @@ public enum RecursoCore implements RecursoProtegido {
     LEITORES("core-leitores", false),
     /** {@code GET /escolas/{id}/calendario}: dias do ano letivo de cada escola. */
     CALENDARIO("core-calendario", false),
-    /** {@code GET /indicadores/dia} e {@code /indicadores/frequencia}: números do dashboard, cache curto. */
+    /** {@code GET /indicadores/dia} e {@code /indicadores/frequencia}: números do dashboard e da presença, cache curto. */
     INDICADORES("core-indicadores", true),
+    /** {@code GET /frequencia}: a situação de cada aluno nos dias que o CORE já fechou. */
+    FREQUENCIA("core-frequencia", true),
     /** {@code GET /veiculos/{id}/posicao}: última posição do rastreador, consultada a cada poucos segundos. */
     POSICAO("core-posicao", true);
 

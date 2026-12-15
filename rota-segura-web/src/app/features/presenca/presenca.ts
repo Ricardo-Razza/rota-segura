@@ -55,6 +55,12 @@ function cor(token: string): string {
         @if (!h.diaLetivo) {
           <p class="rs-aviso">Hoje não é dia letivo: ninguém é esperado na escola.</p>
         }
+        @if (h.filtroParcial) {
+          <p class="rs-aviso">
+            Os números de hoje são da escola inteira: turma, ano escolar e turno filtram só a lista
+            de alunos.
+          </p>
+        }
       }
 
       <div class="rs-grade rs-grade--kpi">
@@ -70,7 +76,7 @@ function cor(token: string): string {
           [carregando]="hoje.carregando()"
         />
         <rs-kpi-card
-          rotulo="Embarcados"
+          [rotulo]="semLeituras() ? 'A caminho' : 'Embarcados'"
           tom="info"
           [valor]="contagem()?.embarcados ?? null"
           [carregando]="hoje.carregando()"
@@ -79,13 +85,15 @@ function cor(token: string): string {
           rotulo="Ausentes"
           tom="atencao"
           [valor]="contagem()?.ausentes ?? null"
+          [detalhe]="contagem()?.ausentes === null ? 'quando a escola fechar o dia' : ''"
           [carregando]="hoje.carregando()"
         />
         <rs-kpi-card
           rotulo="Divergentes"
           tom="critico"
           [valor]="contagem()?.divergentes ?? null"
-          link="/alertas"
+          [detalhe]="semLeituras() ? 'ainda não disponível' : ''"
+          [link]="semLeituras() ? null : '/alertas'"
           [carregando]="hoje.carregando()"
         />
         <rs-kpi-card rotulo="Frequência" [valor]="frequencia()" [carregando]="hoje.carregando()" />
@@ -111,6 +119,9 @@ function cor(token: string): string {
         >
           <rs-date-range-picker acoes [(periodo)]="intervalo" />
           <rs-grafico [opcoes]="tendencia()" [descricao]="descricaoTendencia()" />
+          @if (periodo.dados()?.filtroParcial) {
+            <p class="rs-nota">O filtro de ano escolar e turno não se aplica a esta tendência.</p>
+          }
         </rs-chart-card>
       </div>
 
@@ -121,9 +132,21 @@ function cor(token: string): string {
         mensagemVazio="Todos os esperados já chegaram."
         (tentarDeNovo)="hoje.recarregar()"
       >
-        @if (semPresenca().length === 0) {
-          <p class="rs-nota">Todos os esperados já chegaram.</p>
-        } @else {
+        @if (hoje.dados()?.listaParcial) {
+          <p class="rs-nota">
+            {{ contagem()?.aguardando }} alunos ainda não chegaram. Os nomes aparecem aqui quando a
+            escola fecha a frequência do dia.
+          </p>
+        } @else if (semPresenca().length === 0) {
+          <p class="rs-nota">
+            {{
+              contagem()?.ausentes
+                ? 'Nenhum ausente para os filtros selecionados.'
+                : 'Todos os esperados já chegaram.'
+            }}
+          </p>
+        }
+        @if (semPresenca().length) {
           <ul class="rs-lista" aria-label="Alunos sem presença">
             @for (linha of semPresenca(); track linha.aluno.id) {
               <li>
@@ -139,13 +162,15 @@ function cor(token: string): string {
                 <span class="rs-nota">{{
                   linha.jornada.embarqueEm ? 'embarcou ' + hora(linha.jornada.embarqueEm) : ''
                 }}</span>
-                <a
-                  class="rs-botao rs-botao--pequeno"
-                  [routerLink]="['/jornada']"
-                  [queryParams]="{ aluno: linha.aluno.id }"
-                  queryParamsHandling="merge"
-                  >Ver jornada</a
-                >
+                @if (!semLeituras()) {
+                  <a
+                    class="rs-botao rs-botao--pequeno"
+                    [routerLink]="['/jornada']"
+                    [queryParams]="{ aluno: linha.aluno.id }"
+                    queryParamsHandling="merge"
+                    >Ver jornada</a
+                  >
+                }
                 <a
                   class="rs-botao rs-botao--pequeno"
                   [routerLink]="['/alunos', linha.aluno.id]"
@@ -201,6 +226,8 @@ export class Presenca {
   );
 
   protected readonly contagem = computed(() => this.hoje.dados()?.contagem ?? null);
+  /** A fonte dá a contagem do dia, mas não as leituras: sem divergências nem jornada. */
+  protected readonly semLeituras = computed(() => this.contagem()?.divergentes === null);
   protected readonly frequencia = computed(() => {
     const c = this.contagem();
     return c ? percentual(c.frequencia) : null;
@@ -212,13 +239,15 @@ export class Presenca {
     if (!c) {
       return {};
     }
-    const fatias: [EstadoJornada, number][] = [
+    // Sem as leituras, quem está a caminho já conta em "aguardando" (ou em "na escola", na volta).
+    const todas: [EstadoJornada, number | null][] = [
       ['NA_ESCOLA', c.naEscola],
-      ['EMBARCADO', c.embarcados],
+      ['EMBARCADO', this.semLeituras() ? null : c.embarcados],
       ['AGUARDANDO', c.aguardando],
       ['AUSENTE', c.ausentes],
       ['DIVERGENTE', c.divergentes],
     ];
+    const fatias = todas.filter((f): f is [EstadoJornada, number] => f[1] !== null);
     const total = fatias.reduce((s, [, v]) => s + v, 0);
     const nomes = new Map(
       fatias.map(([e, v]) => [JORNADA[e].rotulo, legendaComValor(JORNADA[e].rotulo, v, total)]),
@@ -249,9 +278,12 @@ export class Presenca {
 
   protected readonly descricaoDonut = computed(() => {
     const c = this.contagem();
-    return c
-      ? `Hoje: ${c.naEscola} na escola, ${c.embarcados} embarcados, ${c.aguardando} aguardando, ${c.ausentes} ausentes e ${c.divergentes} divergentes`
-      : 'Situação de hoje';
+    if (!c) {
+      return 'Situação de hoje';
+    }
+    return this.semLeituras()
+      ? `Hoje: ${c.naEscola} na escola, ${c.aguardando} ainda sem chegada e ${c.ausentes ?? 0} ausentes`
+      : `Hoje: ${c.naEscola} na escola, ${c.embarcados} embarcados, ${c.aguardando} aguardando, ${c.ausentes} ausentes e ${c.divergentes} divergentes`;
   });
 
   protected readonly tendencia = computed(() => {

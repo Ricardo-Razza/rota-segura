@@ -11,7 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import br.com.rotasegura.dashboard.integration.IndicadoresDoCore;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore;
 import br.com.rotasegura.jornada.application.JornadaService;
 import br.com.rotasegura.shared.application.CentralDeEventos;
 import br.com.rotasegura.shared.integration.ResultadoCache;

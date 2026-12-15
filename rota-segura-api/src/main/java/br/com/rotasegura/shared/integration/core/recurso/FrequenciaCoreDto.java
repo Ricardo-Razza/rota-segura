@@ -15,4 +15,10 @@ import java.math.BigDecimal;
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record FrequenciaCoreDto(String chave, String nome, Integer presentes, Integer atrasos, Integer ausentes,
                                 Integer saidasAntecipadas, Integer total, BigDecimal taxaPresenca) {
+
+    /** Quem conta como presente na taxa do CORE: presentes, atrasos e saídas antecipadas. */
+    public long contamComoPresentes() {
+        return (presentes == null ? 0 : presentes) + (atrasos == null ? 0 : atrasos)
+                + (saidasAntecipadas == null ? 0 : saidasAntecipadas);
+    }
 }

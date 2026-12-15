@@ -1,7 +1,7 @@
 package br.com.rotasegura.dashboard.application;
 
 import br.com.rotasegura.alertas.application.CicloDeOperacao;
-import br.com.rotasegura.dashboard.integration.IndicadoresDoCore;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore;
 import br.com.rotasegura.jornada.application.JornadaService;
 import br.com.rotasegura.shared.application.CentralDeEventos;
 import br.com.rotasegura.shared.integration.core.recurso.IndicadoresDiaCoreDto;

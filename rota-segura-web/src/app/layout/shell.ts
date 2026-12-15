@@ -266,14 +266,12 @@ export function iniciais(nome: string | null | undefined): string {
     </div>
 
     <main id="conteudo" tabindex="-1" #conteudo>
-      <!-- O dashboard já lê os indicadores oficiais; as outras telas de presença ainda não. -->
-      @if (
-        presencaPendente() && !url().startsWith('/cadastros') && !url().startsWith('/dashboard')
-      ) {
+      <!-- Só nas telas que ainda dependem das leituras de embarque e chegada. -->
+      @if (avisoDeLeituras()) {
         <p class="rs-nota aviso-presenca" role="status">
-          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, presença e
-          jornada aparecem zeradas; o dashboard, alunos, escolas, veículos e leitores já mostram os
-          dados.
+          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, jornada,
+          embarques, análises de frequência e relatórios aparecem zerados; o dashboard, a presença e
+          os cadastros já mostram os dados.
         </p>
       }
       <router-outlet />
@@ -664,6 +662,11 @@ export class Shell implements OnDestroy {
   protected readonly menuAberto = signal(false);
   /** Presença ainda não integrada: as telas abrem com os cadastros e um aviso no topo. */
   protected readonly presencaPendente = signal(false);
+  protected readonly avisoDeLeituras = computed(
+    () =>
+      this.presencaPendente() &&
+      !['/cadastros', '/dashboard', '/presenca', '/escolas'].some((r) => this.url().startsWith(r)),
+  );
 
   protected readonly url = toSignal(
     this.router.events.pipe(
