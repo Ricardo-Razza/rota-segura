@@ -20,9 +20,14 @@ import br.com.rotasegura.jornada.domain.Leitura;
 import br.com.rotasegura.jornada.domain.Severidade;
 import br.com.rotasegura.jornada.domain.TipoLeitor;
 import br.com.rotasegura.presenca.application.CalendarioLetivo;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore.Agrupar;
 import br.com.rotasegura.responsaveis.application.VinculosResponsaveisService;
 import br.com.rotasegura.shared.application.Periodo;
+import br.com.rotasegura.shared.erro.RequisicaoInvalidaException;
 import br.com.rotasegura.shared.integration.Conversoes;
+import br.com.rotasegura.shared.integration.core.recurso.FrequenciaCoreDto;
+import br.com.rotasegura.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
 import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.math.BigDecimal;
@@ -52,6 +57,7 @@ import org.springframework.stereotype.Service;
  * Análises de crescimento e tendência (frequência, matrículas e cadastro, frota e alertas).
  * Usa só os dados já carregados (GET da API externa, em cache) e o banco próprio (alertas).
  * Cada cálculo percorre as leituras uma vez, mesmo para um ano inteiro.
+ * Com {@code rota-segura.fonte.presenca: core}, a frequência usa as contagens do CORE ({@link IndicadoresDoCore}).
  */
 @Service
 public class AnalisesService {
@@ -63,6 +69,11 @@ public class AnalisesService {
     static final String NAO_INFORMADO = "Não informado";
     /** Abaixo disso o aluno entra na contagem de risco (só contagem, nunca lista). */
     static final int LIMITE_RISCO = 75;
+    /**
+     * Turmas consultadas uma a uma na evolução filtrada por etapa, ano escolar ou turno, que o CORE não filtra.
+     * shortcut: acima disso a tela pede um filtro de escola; some se o CORE aceitar esses filtros.
+     */
+    static final int MAXIMO_TURMAS = 40;
     private static final String[] DIAS_SEMANA = {"Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"};
     private static final long DIAS_CHAVE = 100_000L;
 
@@ -75,11 +86,13 @@ public class AnalisesService {
     private final EscopoService escopo;
     private final DashboardProperties etapas;
     private final JornadaProperties regras;
+    private final FontesDeDadosProperties fontes;
+    private final IndicadoresDoCore indicadores;
 
     public AnalisesService(JornadaService jornadas, CatalogoAlunosService catalogo, CalendarioLetivo calendario,
                            VinculosResponsaveisService responsaveis, FonteDeVeiculos veiculos,
                            AlertaRepository alertas, EscopoService escopo, DashboardProperties etapas,
-                           JornadaProperties regras) {
+                           JornadaProperties regras, FontesDeDadosProperties fontes, IndicadoresDoCore indicadores) {
         this.jornadas = jornadas;
         this.catalogo = catalogo;
         this.calendario = calendario;
@@ -89,6 +102,8 @@ public class AnalisesService {
         this.escopo = escopo;
         this.etapas = etapas;
         this.regras = regras;
+        this.fontes = fontes;
+        this.indicadores = indicadores;
     }
 
     // ---------------------------------------------------------------- frequência
@@ -96,9 +111,9 @@ public class AnalisesService {
     public AnaliseFrequencia frequencia(FiltroAnalise filtro) {
         Contexto c = contexto(filtro);
         Recorte recorte = new Recorte(c.periodo());
-        Frequencias atual = frequencias(c, alunos(c, filtro, c.ano()), c.periodo(), recorte);
+        Frequencias atual = frequencias(c, filtro, c.ano(), c.periodo(), recorte);
         Frequencias ref = c.referencia() == null ? null
-                : frequencias(c, alunos(c, filtro, c.anoReferencia()), c.referencia(),
+                : frequencias(c, filtro, c.anoReferencia(), c.referencia(),
                         new Recorte(c.referencia(), recorte.granularidade()));
 
         BigDecimal media = percentual(atual.total.presentes, atual.total.esperados);
@@ -107,9 +122,9 @@ public class AnalisesService {
         return new AnaliseFrequencia(c.periodo(), c.referencia(), recorte.granularidade(),
                 new Indicador(media, mediaRef, diferenca(media, mediaRef)),
                 atual.diasLetivos, atual.alunosAvaliados,
-                new Indicador(BigDecimal.valueOf(atual.abaixoDoLimite),
-                        ref == null ? null : BigDecimal.valueOf(ref.abaixoDoLimite),
-                        ref == null ? null : variacao(atual.abaixoDoLimite, ref.abaixoDoLimite)),
+                // O CORE ainda não soma a frequência por aluno: sem as leituras, a contagem de risco fica indisponível.
+                !fontes.presencaDisponivel() ? null
+                        : contagem(atual.abaixoDoLimite, ref == null ? null : ref.abaixoDoLimite),
                 LIMITE_RISCO,
                 pontos(recorte.grupos(), atual.serie),
                 ref == null ? List.of() : pontos(new Recorte(c.referencia(), recorte.granularidade()).grupos(), ref.serie),
@@ -119,7 +134,101 @@ public class AnalisesService {
                 grupos(atual.porTurno, ref == null ? null : ref.porTurno, t -> t, false),
                 grupos(atual.porDiaSemana, ref == null ? null : ref.porDiaSemana,
                         d -> DIAS_SEMANA[d.ordinal()], false),
-                etapas.etapasConfiguradas(), c.base().desatualizado(), c.base().incompleto());
+                etapas.etapasConfiguradas(),
+                c.base().desatualizado() || atual.desatualizado || (ref != null && ref.desatualizado),
+                c.base().incompleto());
+    }
+
+    private Frequencias frequencias(Contexto c, FiltroAnalise filtro, int ano, Periodo periodo, Recorte recorte) {
+        List<AlunoResumo> alunos = alunos(c, filtro, ano);
+        return fontes.presencaDisponivel() ? frequencias(c, alunos, periodo, recorte)
+                : frequenciasDoCore(c, filtro, alunos, periodo, recorte);
+    }
+
+    /**
+     * Contagens do CORE: por dia para o total, a evolução e o dia da semana; por turma para escola, etapa e turno, que
+     * saem do cadastro dos alunos no escopo e no filtro. Turma sem aluno visível não entra.
+     */
+    private Frequencias frequenciasDoCore(Contexto c, FiltroAnalise filtro, List<AlunoResumo> alunos, Periodo periodo,
+                                          Recorte recorte) {
+        Frequencias r = new Frequencias(recorte.grupos().size());
+        Map<Long, AlunoResumo> turmas = new HashMap<>();
+        alunos.stream().filter(a -> a.turmaId() != null).forEach(a -> turmas.putIfAbsent(a.turmaId(), a));
+        LocalDate fim = periodo.fim().isAfter(c.hoje()) ? c.hoje() : periodo.fim();
+        if (turmas.isEmpty() || periodo.inicio().isAfter(fim)) {
+            return r;
+        }
+
+        for (Consulta q : consultasPorDia(c.escopo(), filtro, turmas.keySet())) {
+            var porDia = indicadores.frequencia(periodo.inicio(), fim, Agrupar.DIA, q.escolaId(), q.turmaId());
+            r.desatualizado |= porDia.desatualizado();
+            for (FrequenciaCoreDto f : porDia.valor()) {
+                LocalDate dia = LocalDate.parse(f.chave().substring(0, 10));
+                long total = f.total() == null ? 0 : f.total();
+                int grupo = recorte.indice(dia);
+                if (total == 0 || grupo < 0) {
+                    continue;
+                }
+                r.total.somar(total, f.contamComoPresentes());
+                r.serie[grupo].somar(total, f.contamComoPresentes());
+                r.porDiaSemana.computeIfAbsent(dia.getDayOfWeek(), k -> new Soma()).somar(total, f.contamComoPresentes());
+                r.dias.add(dia);
+            }
+        }
+        r.diasLetivos = r.dias.size();
+
+        Long escolaUnica = filtro.escolaIds().size() == 1 ? filtro.escolaIds().get(0) : null;
+        var porTurma = indicadores.frequencia(periodo.inicio(), fim, Agrupar.TURMA, escolaUnica, filtro.turmaId());
+        r.desatualizado |= porTurma.desatualizado();
+        Set<Long> comFrequencia = new HashSet<>();
+        for (FrequenciaCoreDto f : porTurma.valor()) {
+            Long turmaId = Conversoes.paraLong(f.chave());
+            AlunoResumo a = turmaId == null ? null : turmas.get(turmaId);
+            long total = f.total() == null ? 0 : f.total();
+            if (a == null || total == 0) {
+                continue;
+            }
+            comFrequencia.add(turmaId);
+            long presentes = f.contamComoPresentes();
+            if (a.escolaId() != null) {
+                r.nomes.putIfAbsent(a.escolaId(), a.escolaNome());
+                r.porEscola.computeIfAbsent(a.escolaId(), k -> new Soma()).somar(total, presentes);
+            }
+            r.porEtapa.computeIfAbsent(etapas.etapaDe(a.anoEscolar()).orElse(SEM_ETAPA), k -> new Soma())
+                    .somar(total, presentes);
+            r.porTurno.computeIfAbsent(a.turno() == null || a.turno().isBlank() ? NAO_INFORMADO : a.turno(),
+                    k -> new Soma()).somar(total, presentes);
+        }
+        r.alunosAvaliados = alunos.stream().filter(a -> a.turmaId() != null && comFrequencia.contains(a.turmaId())).count();
+        return r;
+    }
+
+    /** O CORE filtra por uma escola e uma turma: os demais filtros viram uma consulta por turma, somadas no painel. */
+    private static List<Consulta> consultasPorDia(Escopo escopo, FiltroAnalise filtro, Set<Long> turmas) {
+        if (filtro.turmaId() != null) {
+            return List.of(new Consulta(null, filtro.turmaId()));
+        }
+        if (preenchido(filtro.etapa()) || preenchido(filtro.anoEscolar()) || preenchido(filtro.turno())) {
+            if (turmas.size() > MAXIMO_TURMAS) {
+                throw new RequisicaoInvalidaException(
+                        "São muitas turmas para esse filtro. Escolha também uma escola.");
+            }
+            return turmas.stream().sorted().map(t -> new Consulta(null, t)).toList();
+        }
+        if (!filtro.escolaIds().isEmpty()) {
+            return filtro.escolaIds().stream().map(e -> new Consulta(e, null)).toList();
+        }
+        if (escopo.perfil().escopoGlobal()) {
+            return List.of(new Consulta(null, null));
+        }
+        return escopo.escolas().stream().sorted().map(e -> new Consulta(e, null)).toList();
+    }
+
+    private static boolean preenchido(String texto) {
+        return texto != null && !texto.isBlank();
+    }
+
+    private record Consulta(Long escolaId, Long turmaId) {
     }
 
     /**
@@ -574,9 +683,11 @@ public class AnalisesService {
         final Map<String, Soma> porTurno = new TreeMap<>();
         final Map<DayOfWeek, Soma> porDiaSemana = new EnumMap<>(DayOfWeek.class);
         final Map<Long, String> nomes = new HashMap<>();
+        final Set<LocalDate> dias = new HashSet<>();
         long alunosAvaliados;
         long abaixoDoLimite;
         long diasLetivos;
+        boolean desatualizado;
 
         Frequencias(int grupos) {
             serie = new Soma[grupos];
@@ -641,7 +752,8 @@ public class AnalisesService {
     }
 
     /**
-     * @param abaixoDoLimite alunos com frequência abaixo de {@code limiteRisco}% no período (só a contagem)
+     * @param abaixoDoLimite alunos com frequência abaixo de {@code limiteRisco}% no período (só a contagem); nulo quando a
+     *                       fonte não traz a frequência por aluno
      * @param serieReferencia mesma granularidade da série, alinhada pela posição
      */
     public record AnaliseFrequencia(Periodo periodo, Periodo referencia, Granularidade granularidade,

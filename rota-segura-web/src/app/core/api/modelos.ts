@@ -488,7 +488,8 @@ export interface AnaliseFrequencia {
   frequencia: Indicador;
   diasLetivos: number;
   alunosAvaliados: number;
-  abaixoDoLimite: Indicador;
+  /** null quando a fonte não traz a frequência por aluno. */
+  abaixoDoLimite: Indicador | null;
   limiteRisco: number;
   serie: PontoFrequencia[];
   serieReferencia: PontoFrequencia[];
