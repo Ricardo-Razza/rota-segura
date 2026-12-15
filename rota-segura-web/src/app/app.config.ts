@@ -3,14 +3,17 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import localePt from '@angular/common/locales/pt';
 import {
   ApplicationConfig,
+  inject,
   isDevMode,
   LOCALE_ID,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
+import { AtualizacaoService } from './core/atualizacao/atualizacao.service';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { erroInterceptor } from './core/auth/erro.interceptor';
 import { etagInterceptor } from './core/api/etag.interceptor';
@@ -34,5 +37,6 @@ export const appConfig: ApplicationConfig = {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
+    provideAppInitializer(() => inject(AtualizacaoService).iniciar()),
   ],
 };
