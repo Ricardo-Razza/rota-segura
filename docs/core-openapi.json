@@ -2,12 +2,30 @@
   "openapi": "3.1.2",
   "info": {
     "title": "Rota Segura CORE · API v1",
-    "version": "2026.12.04-b0137e8",
+    "version": "2026.12.14-afd5b6d",
     "description": "API v1 do **Rota Segura CORE**, consumida pelo sistema de gestão, pelo portal dos pais e pelo serviço de transporte.\n\n- Produção: `https://api.rotasegurabr.com.br/api/v1` · Homologação: `https://api-hml.rotasegurabr.com.br/api/v1`\n- Toda chamada leva `Authorization: Bearer <token>` (exceto `/situacao`).\n- Erro sempre no formato `{\"erro\": {\"codigo\", \"mensagem\", \"campos\"}}`.\n- Listas: `?page=&per_page=` → `{\"data\": [...], \"meta\": {...}}`. Datas em ISO 8601 com fuso. Campos em português.\n\nConvenções completas: `docs/contrato-api-v1.md` no repositório do CORE."
   },
   "servers": [
     {
       "url": "https://core-hml.kntsys.com.br/api"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Responsável: login",
+      "description": "Login dos pais: CPF + telefone + código pelo WhatsApp (decisão 0010)."
+    },
+    {
+      "name": "Responsável: filhos",
+      "description": "App dos pais: filhos, resumo do dia, linha do tempo, frequência e mapa."
+    },
+    {
+      "name": "Responsável: avisos",
+      "description": "App dos pais: avisos, não lidos e marcar como lido."
+    },
+    {
+      "name": "Responsável: conta",
+      "description": "App dos pais: preferências de aviso e aparelhos do push."
     }
   ],
   "security": [
@@ -16,6 +34,1164 @@
     }
   ],
   "paths": {
+    "/v1/responsavel/avisos": {
+      "get": {
+        "operationId": "v1.responsavel.avisos.index",
+        "summary": "Avisos do mais novo ao mais antigo, paginados (?page&per_page)",
+        "tags": [
+          "Responsável: avisos"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "saida_escola",
+                              "entrada_escola",
+                              "desembarque",
+                              "embarque"
+                            ]
+                          },
+                          "em": {
+                            "type": "string"
+                          },
+                          "lido": {
+                            "type": "boolean"
+                          },
+                          "filho": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "nome": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nome"
+                            ]
+                          },
+                          "local": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "onibus": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "prefixo": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "prefixo"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tipo",
+                          "em",
+                          "lido",
+                          "filho",
+                          "local",
+                          "onibus"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/avisos/nao-lidos": {
+      "get": {
+        "operationId": "v1.responsavel.avisos.nao-lidos",
+        "summary": "Quantos avisos ainda não foram lidos, para o contador da aba",
+        "tags": [
+          "Responsável: avisos"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "nao_lidos": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "nao_lidos"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/avisos/lidos": {
+      "post": {
+        "operationId": "v1.responsavel.avisos.lidos",
+        "summary": "Marca como lido tudo até a hora informada em `ate`",
+        "tags": [
+          "Responsável: avisos"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcarAvisosLidosRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/conta/preferencias": {
+      "get": {
+        "operationId": "v1.responsavel.conta.preferencias",
+        "summary": "Preferências de aviso. Tudo ligado por padrão, menos recados (D9)",
+        "tags": [
+          "Responsável: conta"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.responsavel.conta.preferencias.alterar",
+        "summary": "Liga ou desliga um tipo de aviso. Devolve todas as preferências",
+        "tags": [
+          "Responsável: conta"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarPreferenciaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/conta/dispositivos": {
+      "post": {
+        "operationId": "v1.responsavel.conta.dispositivos.registrar",
+        "summary": "Registra o aparelho para o push (token da Expo). Repetir o token não duplica",
+        "tags": [
+          "Responsável: conta"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarDispositivoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/conta/dispositivos/{token}": {
+      "delete": {
+        "operationId": "v1.responsavel.conta.dispositivos.remover",
+        "summary": "Remove o aparelho do push (token codificado na URL)",
+        "tags": [
+          "Responsável: conta"
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/filhos": {
+      "get": {
+        "operationId": "v1.responsavel.filhos.index",
+        "summary": "Filhos do responsável, com escola (telefone e WhatsApp em E.164, ou null), turma e\nônibus. onibus é null quando o filho não está no leitor de nenhum ônibus (D3)",
+        "tags": [
+          "Responsável: filhos"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/filhos/{filho}/hoje": {
+      "get": {
+        "operationId": "v1.responsavel.filhos.hoje",
+        "description": "semana[].marca: presenca, atraso, falta, sem_aula, hoje, futuro, ou null em dia com\naula ainda sem consolidação. previsao: null até o serviço de transporte (D6).",
+        "summary": "Resumo do dia: leituras de hoje, semana (segunda a sexta) e o último aviso",
+        "tags": [
+          "Responsável: filhos"
+        ],
+        "parameters": [
+          {
+            "name": "filho",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "string"
+                        },
+                        "leituras": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "saida_escola",
+                                  "entrada_escola",
+                                  "desembarque",
+                                  "embarque"
+                                ]
+                              },
+                              "trecho": {
+                                "type": "string",
+                                "enum": [
+                                  "ida",
+                                  "volta"
+                                ]
+                              },
+                              "em": {
+                                "type": "string"
+                              },
+                              "local": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "posicao": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "latitude": {
+                                    "type": "number"
+                                  },
+                                  "longitude": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "latitude",
+                                  "longitude"
+                                ]
+                              },
+                              "onibus": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "prefixo": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "prefixo"
+                                ]
+                              },
+                              "atraso_min": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "tipo",
+                              "trecho",
+                              "em",
+                              "local",
+                              "posicao",
+                              "onibus",
+                              "atraso_min"
+                            ]
+                          }
+                        },
+                        "previsao": {
+                          "type": "null"
+                        },
+                        "semana": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "hoje",
+                                      "futuro",
+                                      "sem_aula"
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "marca"
+                            ]
+                          }
+                        },
+                        "ultimo_aviso": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "enum": [
+                                "saida_escola",
+                                "entrada_escola",
+                                "desembarque",
+                                "embarque"
+                              ]
+                            },
+                            "em": {
+                              "type": "string"
+                            },
+                            "lido": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "tipo",
+                            "em",
+                            "lido"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "data",
+                        "leituras",
+                        "previsao",
+                        "semana",
+                        "ultimo_aviso"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/filhos/{filho}/linha-do-tempo": {
+      "get": {
+        "operationId": "v1.responsavel.filhos.linha-do-tempo",
+        "summary": "Linha do tempo do dia (?data=AAAA-MM-DD; sem data, hoje): embarque, entrada,\nsaída e desembarque, em ordem, com trecho (ida ou volta) e atraso_min na entrada",
+        "tags": [
+          "Responsável: filhos"
+        ],
+        "parameters": [
+          {
+            "name": "filho",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "saida_escola",
+                              "entrada_escola",
+                              "desembarque",
+                              "embarque"
+                            ]
+                          },
+                          "trecho": {
+                            "type": "string",
+                            "enum": [
+                              "ida",
+                              "volta"
+                            ]
+                          },
+                          "em": {
+                            "type": "string"
+                          },
+                          "local": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "posicao": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "latitude": {
+                                "type": "number"
+                              },
+                              "longitude": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "latitude",
+                              "longitude"
+                            ]
+                          },
+                          "onibus": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "prefixo": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "prefixo"
+                            ]
+                          },
+                          "atraso_min": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tipo",
+                          "trecho",
+                          "em",
+                          "local",
+                          "posicao",
+                          "onibus",
+                          "atraso_min"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/filhos/{filho}/frequencia": {
+      "get": {
+        "operationId": "v1.responsavel.filhos.frequencia",
+        "summary": "Frequência do período (?inicio&fim, até 1 ano): um item por dia útil, mais os\nsábados com aula, até hoje. marca: presenca, atraso, falta, sem_aula ou null",
+        "tags": [
+          "Responsável: filhos"
+        ],
+        "parameters": [
+          {
+            "name": "filho",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "type": "string",
+                                "enum": [
+                                  "atraso",
+                                  "presenca",
+                                  "falta"
+                                ]
+                              },
+                              "entrada_em": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "atraso_min": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "marca",
+                              "entrada_em",
+                              "atraso_min"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "sem_aula",
+                                  null
+                                ]
+                              },
+                              "entrada_em": {
+                                "type": "null"
+                              },
+                              "atraso_min": {
+                                "type": "null"
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "marca",
+                              "entrada_em",
+                              "atraso_min"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/responsavel/filhos/{filho}/viagem": {
+      "get": {
+        "operationId": "v1.responsavel.filhos.viagem",
+        "description": "onibus.situacao: a do rastreamento (em_movimento, parado, desatualizada,\nsem_posicao, sem_rastreador, rastreador_nao_encontrado) ou indisponivel e\nintegracao_desligada; fora de em_movimento e parado, posicao e anterior vêm null.",
+        "summary": "Viagem do ônibus do filho, para o mapa. data null quando o filho não usa transporte",
+        "tags": [
+          "Responsável: filhos"
+        ],
+        "parameters": [
+          {
+            "name": "filho",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "sentido": {
+                          "type": "string",
+                          "enum": [
+                            "ida",
+                            "volta"
+                          ]
+                        },
+                        "momento": {
+                          "type": "string",
+                          "enum": [
+                            "a_caminho",
+                            "encerrada",
+                            "antes_do_embarque"
+                          ]
+                        },
+                        "onibus": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "embarque": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "em": {
+                              "type": "string"
+                            },
+                            "local": {
+                              "type": "string"
+                            },
+                            "posicao": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "em",
+                            "local",
+                            "posicao"
+                          ]
+                        },
+                        "escola": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "nome": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "posicao": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "latitude": {
+                                  "type": "number"
+                                },
+                                "longitude": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "latitude",
+                                "longitude"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "nome",
+                            "posicao"
+                          ]
+                        },
+                        "parada": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "latitude": {
+                              "type": "number"
+                            },
+                            "longitude": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "latitude",
+                            "longitude"
+                          ]
+                        },
+                        "trajeto": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "latitude": {
+                                "type": "number"
+                              },
+                              "longitude": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "latitude",
+                              "longitude"
+                            ]
+                          }
+                        },
+                        "previsao": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "sentido",
+                        "momento",
+                        "onibus",
+                        "embarque",
+                        "escola",
+                        "parada",
+                        "trajeto",
+                        "previsao"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/auth/responsavel/codigo": {
+      "post": {
+        "operationId": "v1.auth.responsavel.codigo",
+        "description": "A resposta é sempre a mesma, com ou sem cadastro: se CPF e telefone conferirem,\no código de 6 dígitos chega pelo WhatsApp e vale 10 minutos.",
+        "summary": "Pedir o código de acesso",
+        "tags": [
+          "Responsável: login"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedirCodigoResponsavelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mensagem": {
+                          "type": "string",
+                          "const": "Se os dados estiverem certos, você vai receber um código no WhatsApp."
+                        }
+                      },
+                      "required": [
+                        "mensagem"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/responsavel/entrar": {
+      "post": {
+        "operationId": "v1.auth.responsavel.entrar",
+        "summary": "Entrar com o código",
+        "tags": [
+          "Responsável: login"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntrarResponsavelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Error overview."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/alunos/{aluno}/foto": {
       "get": {
         "operationId": "v1.alunos.foto",
@@ -623,6 +1799,30 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/broadcasting/auth": {
+      "get": {
+        "operationId": "broadcast.authenticate",
+        "summary": "Authenticate the request for channel access",
+        "tags": [
+          "Broadcast"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
           }
         }
       }
@@ -1274,6 +2474,849 @@
         }
       }
     },
+    "/v1/eventos": {
+      "get": {
+        "operationId": "v1.eventos.index",
+        "description": "Em ordem de gravação, até `limite` (padrão 500, máximo 1000). Para buscar a\npróxima página, repita com `desde` = o `criado_em` do último recebido.",
+        "summary": "Eventos a partir de uma hora",
+        "tags": [
+          "Evento"
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/frequencia": {
+      "get": {
+        "operationId": "v1.frequencia.index",
+        "description": "Filtros: escola_id, turma_id, situacao. Com `formato=csv`, o arquivo inteiro para\na exportação (separador \";\", UTF-8 com BOM, para abrir no Excel).",
+        "summary": "Relatório da frequência no período (até um ano)",
+        "tags": [
+          "Frequencia"
+        ],
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "escola_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "turma_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "presente",
+                "atraso",
+                "ausente",
+                "saida_antecipada"
+              ]
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              },
+              "text/csv; charset=UTF-8": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Transfer-Encoding": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "chunked"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/frequencia/{presenca}": {
+      "get": {
+        "operationId": "v1.frequencia.show",
+        "summary": "Uma linha da frequência, com o histórico de ajustes",
+        "tags": [
+          "Frequencia"
+        ],
+        "parameters": [
+          {
+            "name": "presenca",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`PresencaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PresencaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "v1.frequencia.ajustar",
+        "description": "Situação presente, atraso ou ausente (R55), com motivo de ao menos 5 caracteres\n(R56). Atraso exige minutos, informados ou já na linha (R58). A linha passa a\nmanual e a consolidação automática não a altera mais (R50, R57).",
+        "summary": "Ajustar à mão",
+        "tags": [
+          "Frequencia"
+        ],
+        "parameters": [
+          {
+            "name": "presenca",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "presente",
+                      "atraso",
+                      "ausente"
+                    ]
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "minutos_atraso": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 1440
+                  }
+                },
+                "required": [
+                  "situacao",
+                  "observacao"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`PresencaResource`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PresencaResource"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/frequencia/{presenca}/desfazer": {
+      "post": {
+        "operationId": "v1.frequencia.desfazer",
+        "summary": "Desfazer o ajuste: a linha volta a automática e é recalculada pelas leituras (R60)",
+        "tags": [
+          "Frequencia"
+        ],
+        "parameters": [
+          {
+            "name": "presenca",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "aviso": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "Ajuste desfeito, mas a linha não foi recalculada: a matrícula não está vigente nesse dia ou o calendário não tem aula nesse turno. A situação continua a do ajuste.",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "aviso"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/escolas/{escola}/frequencia/consolidar": {
+      "post": {
+        "operationId": "v1.frequencia.consolidar",
+        "description": "Linhas ajustadas à mão ficam como estão (R50).",
+        "summary": "Reconsolidar a escola num dia ou período (até um ano, R51)",
+        "tags": [
+          "Frequencia"
+        ],
+        "parameters": [
+          {
+            "name": "escola",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inicio": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "fim": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "inicio"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "movimentos_presenca": {
+                                "type": "array",
+                                "items": {}
+                              },
+                              "movimentos_por_escola": {
+                                "type": "array",
+                                "items": {}
+                              },
+                              "matriculas": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "presentes": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "atrasos": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "ausentes": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "criados": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "atualizados": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "manuais_preservados": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "avisos": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "Nenhuma escola com aula nesta data segundo o calendário."
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "movimentos_presenca",
+                              "movimentos_por_escola",
+                              "matriculas",
+                              "presentes",
+                              "atrasos",
+                              "ausentes",
+                              "criados",
+                              "atualizados",
+                              "manuais_preservados",
+                              "avisos"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "movimentos_presenca": {
+                                "type": "array",
+                                "items": {}
+                              },
+                              "movimentos_por_escola": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "minItems": 0,
+                                "maxItems": 0
+                              },
+                              "matriculas": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "presentes": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "atrasos": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "ausentes": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "criados": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "atualizados": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "manuais_preservados": {
+                                "type": "integer",
+                                "const": 0
+                              },
+                              "avisos": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "const": "Nenhuma escola com aula nesta data segundo o calendário."
+                                }
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "movimentos_presenca",
+                              "movimentos_por_escola",
+                              "matriculas",
+                              "presentes",
+                              "atrasos",
+                              "ausentes",
+                              "criados",
+                              "atualizados",
+                              "manuais_preservados",
+                              "avisos"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/indicadores/dia": {
+      "get": {
+        "operationId": "v1.indicadores.dia",
+        "description": "Matriculados, quem chegou na escola, quem embarcou e quem está em trânsito (última\nleitura do dia é embarque), pelas leituras; e a frequência consolidada, quando já\nhouver. Totais com os ônibus que registraram embarque no dia.",
+        "summary": "O dia por escola",
+        "tags": [
+          "Indicador"
+        ],
+        "parameters": [
+          {
+            "name": "dia",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "escola_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "dia": {
+                          "type": "string"
+                        },
+                        "totais": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "escolas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "escola": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "nome": {}
+                                },
+                                "required": [
+                                  "id",
+                                  "nome"
+                                ]
+                              },
+                              "matriculados": {
+                                "type": "integer"
+                              },
+                              "chegaram_na_escola": {
+                                "type": "integer"
+                              },
+                              "embarcaram": {
+                                "type": "integer"
+                              },
+                              "em_transito": {
+                                "type": "integer"
+                              },
+                              "consolidado": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "presentes": {
+                                    "type": "integer"
+                                  },
+                                  "atrasos": {
+                                    "type": "integer"
+                                  },
+                                  "ausentes": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "presentes",
+                                  "atrasos",
+                                  "ausentes"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "escola",
+                              "matriculados",
+                              "chegaram_na_escola",
+                              "embarcaram",
+                              "em_transito",
+                              "consolidado"
+                            ]
+                          }
+                        },
+                        "atualizado_em": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "dia",
+                        "totais",
+                        "escolas",
+                        "atualizado_em"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/indicadores/frequencia": {
+      "get": {
+        "operationId": "v1.indicadores.frequencia",
+        "description": "taxa_presenca = presentes, atrasos e saídas antecipadas sobre o total, em %.",
+        "summary": "Frequência consolidada no período (até um ano), por dia, escola ou turma",
+        "tags": [
+          "Indicador"
+        ],
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "escola_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "turma_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "agrupar",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dia",
+                "escola",
+                "turma"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "chave": {
+                            "type": [
+                              "string",
+                              "integer"
+                            ]
+                          },
+                          "nome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "presentes": {
+                            "type": "integer"
+                          },
+                          "atrasos": {
+                            "type": "integer"
+                          },
+                          "ausentes": {
+                            "type": "integer"
+                          },
+                          "saidas_antecipadas": {
+                            "type": "integer"
+                          },
+                          "total": {
+                            "type": "integer"
+                          },
+                          "taxa_presenca": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Atraso e saída antecipada são presença: o aluno veio."
+                          }
+                        },
+                        "required": [
+                          "chave",
+                          "nome",
+                          "presentes",
+                          "atrasos",
+                          "ausentes",
+                          "saidas_antecipadas",
+                          "total",
+                          "taxa_presenca"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
     "/v1/leitores": {
       "get": {
         "operationId": "v1.leitores.index",
@@ -1678,6 +3721,81 @@
         }
       }
     },
+    "/v1/leituras": {
+      "post": {
+        "operationId": "v1.leituras.store",
+        "description": "201 com status \"registrado\"; 200 com status \"ignorado\" quando é releitura do mesmo\ntitular no mesmo leitor dentro da janela (R13), devolvendo o log que já existe.\nIdentificador desconhecido ou inativo: 422 identificador_recusado (R04). Leitor\ndesconhecido: 422 leitor_desconhecido. Desligado no ambiente: 409 ingest_desligado.",
+        "summary": "Registrar uma leitura",
+        "tags": [
+          "Leitura"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarLeituraRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/leituras/{leitura}/imagem": {
+      "get": {
+        "operationId": "v1.leituras.imagem",
+        "summary": "Foto da leitura, pelo link temporário assinado que o painel gera. Quem gerou o\nlink já passou pela permissão",
+        "tags": [
+          "Leitura"
+        ],
+        "parameters": [
+          {
+            "name": "leitura",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/alunos/{aluno}/matriculas": {
       "post": {
         "operationId": "v1.matriculas.store",
@@ -1821,6 +3939,140 @@
         }
       }
     },
+    "/v1/notificacoes/fila": {
+      "get": {
+        "operationId": "v1.notificacoes.fila",
+        "description": "Leituras ainda sem aviso; as que esperam cadastro (aluno sem responsável principal,\naté 50); as descartadas hoje por chegarem atrasadas; os totais do dia por situação e\nos últimos erros de entrega.",
+        "summary": "Situação da fila de avisos",
+        "tags": [
+          "Notificacao"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "leituras_pendentes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "aguardando_cadastro": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "log_id": {
+                                "type": "integer"
+                              },
+                              "aluno": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "nome": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "nome"
+                                ]
+                              },
+                              "data_hora": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "log_id",
+                              "aluno",
+                              "data_hora"
+                            ]
+                          }
+                        },
+                        "descartadas_hoje": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "notificacoes_hoje": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer"
+                          }
+                        },
+                        "erros_recentes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "log_id": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "data_envio": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "erro": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "log_id",
+                              "data_envio",
+                              "erro"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "leituras_pendentes",
+                        "aguardando_cadastro",
+                        "descartadas_hoje",
+                        "notificacoes_hoje",
+                        "erros_recentes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
     "/v1/perfis": {
       "get": {
         "operationId": "v1.perfis.index",
@@ -1875,7 +4127,155 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "object",
+                        "properties": {
+                          "veiculo": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "prefixo": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "placa": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "prefixo",
+                              "placa"
+                            ]
+                          },
+                          "situacao": {
+                            "type": "string",
+                            "enum": [
+                              "sem_rastreador",
+                              "rastreador_nao_encontrado",
+                              "em_movimento",
+                              "parado",
+                              "desatualizada",
+                              "sem_posicao"
+                            ]
+                          },
+                          "rastreador": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "online",
+                                  "offline",
+                                  "sem_sinal"
+                                ]
+                              },
+                              "ultima_comunicacao": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "status",
+                              "ultima_comunicacao"
+                            ]
+                          },
+                          "posicao": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "latitude": {
+                                "type": "number"
+                              },
+                              "longitude": {
+                                "type": "number"
+                              },
+                              "data_hora": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "recebida_em": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "velocidade_kmh": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "direcao_graus": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "em_movimento": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ignicao": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "valida": {
+                                "type": "boolean"
+                              },
+                              "endereco": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "odometro_metros": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "latitude",
+                              "longitude",
+                              "data_hora",
+                              "recebida_em",
+                              "velocidade_kmh",
+                              "direcao_graus",
+                              "em_movimento",
+                              "ignicao",
+                              "valida",
+                              "endereco",
+                              "odometro_metros"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "veiculo",
+                          "situacao",
+                          "rastreador",
+                          "posicao"
+                        ]
                       }
                     }
                   },
@@ -2475,132 +4875,6 @@
         }
       }
     },
-    "/v1/auth/responsavel/codigo": {
-      "post": {
-        "operationId": "v1.auth.responsavel.codigo",
-        "description": "A resposta é sempre a mesma, com ou sem cadastro: se CPF e telefone conferirem,\no código de 6 dígitos chega pelo WhatsApp e vale 10 minutos.",
-        "summary": "Pedir o código de acesso",
-        "tags": [
-          "Responsavel"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PedirCodigoResponsavelRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "mensagem": {
-                          "type": "string",
-                          "const": "Se os dados estiverem certos, você vai receber um código no WhatsApp."
-                        }
-                      },
-                      "required": [
-                        "mensagem"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationException"
-          },
-          "429": {
-            "description": "Too many requests",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string",
-                      "description": "Error overview."
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": []
-      }
-    },
-    "/v1/auth/responsavel/entrar": {
-      "post": {
-        "operationId": "v1.auth.responsavel.entrar",
-        "summary": "Entrar com o código",
-        "tags": [
-          "Responsavel"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EntrarResponsavelRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationException"
-          },
-          "429": {
-            "description": "Too many requests",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string",
-                      "description": "Error overview."
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": []
-      }
-    },
     "/v1/auth/esqueci-senha": {
       "post": {
         "operationId": "v1.auth.esqueci-senha",
@@ -2781,6 +5055,7 @@
     "/v1/auth/sair": {
       "post": {
         "operationId": "v1.auth.sair",
+        "description": "O aplicativo manda também o `token_push` do aparelho, que deixa de receber push.",
         "summary": "Sair (encerra a sessão deste aparelho)",
         "tags": [
           "Sessao"
@@ -3541,6 +5816,88 @@
           }
         }
       }
+    },
+    "/v1/webhooks/whatsapp": {
+      "get": {
+        "operationId": "v1.webhooks.whatsapp.verificar",
+        "summary": "Verificação da Meta: devolve o hub.challenge se o token confere",
+        "tags": [
+          "WebhookWhatsApp"
+        ],
+        "parameters": [
+          {
+            "name": "hub[mode]",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hub[verify_token]",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hub[challenge]",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "v1.webhooks.whatsapp.receber",
+        "summary": "Status das mensagens (entregue, lido, falhou), com a assinatura X-Hub-Signature-256 conferida",
+        "tags": [
+          "WebhookWhatsApp"
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "aplicados": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "aplicados"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3552,6 +5909,30 @@
       }
     },
     "schemas": {
+      "AlterarPreferenciaRequest": {
+        "type": "object",
+        "description": "Liga ou desliga um tipo de aviso do app dos pais.",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "embarque_e_descida",
+              "chegada_na_escola",
+              "onibus_perto",
+              "atrasos_e_rotas",
+              "recados"
+            ]
+          },
+          "ligado": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tipo",
+          "ligado"
+        ],
+        "title": "AlterarPreferenciaRequest"
+      },
       "AlunoResource": {
         "type": "object",
         "properties": {
@@ -3616,7 +5997,44 @@
           "leitores": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "properties": {
+                "leitor_id": {
+                  "type": "integer"
+                },
+                "descricao": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enviado": {
+                  "type": "boolean"
+                },
+                "enviado_em": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tentativas": {
+                  "type": "integer"
+                },
+                "ultimo_erro": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "leitor_id",
+                "descricao",
+                "enviado",
+                "enviado_em",
+                "tentativas",
+                "ultimo_erro"
+              ]
             }
           }
         },
@@ -3881,6 +6299,18 @@
               "number",
               "null"
             ]
+          },
+          "telefone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whatsapp": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3891,7 +6321,9 @@
           "endereco",
           "bairro",
           "latitude",
-          "longitude"
+          "longitude",
+          "telefone",
+          "whatsapp"
         ],
         "title": "EscolaResource"
       },
@@ -4108,6 +6540,20 @@
         ],
         "title": "LeitorResource"
       },
+      "MarcarAvisosLidosRequest": {
+        "type": "object",
+        "description": "Marca como lidos os avisos até a hora informada (ISO 8601).",
+        "properties": {
+          "ate": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ate"
+        ],
+        "title": "MarcarAvisosLidosRequest"
+      },
       "MatriculaResource": {
         "type": "object",
         "properties": {
@@ -4236,7 +6682,45 @@
               "perfis": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "nome": {
+                      "type": "string"
+                    },
+                    "escopo": {
+                      "type": "string",
+                      "enum": [
+                        "rede",
+                        "escola",
+                        "proprio"
+                      ]
+                    },
+                    "escola": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "nome": {}
+                      },
+                      "required": [
+                        "id",
+                        "nome"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "nome",
+                    "escopo",
+                    "escola"
+                  ]
                 }
               },
               "permissoes": {
@@ -4248,7 +6732,17 @@
               "escolas": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "nome": {}
+                  },
+                  "required": [
+                    "id",
+                    "nome"
+                  ]
                 }
               },
               "alunos": {
@@ -4288,6 +6782,18 @@
               "nome": {},
               "email": {
                 "type": "null"
+              },
+              "cpf": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "telefone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "rede": {
                 "type": "null"
@@ -4342,7 +6848,17 @@
               "alunos": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "nome": {}
+                  },
+                  "required": [
+                    "id",
+                    "nome"
+                  ]
                 }
               }
             },
@@ -4351,6 +6867,8 @@
               "tipo",
               "nome",
               "email",
+              "cpf",
+              "telefone",
               "rede",
               "perfis",
               "permissoes",
@@ -4409,6 +6927,237 @@
         ],
         "title": "PerfilResource"
       },
+      "PresencaResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "aluno": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "matricula_id": {
+            "type": "string"
+          },
+          "turma_id": {
+            "type": "string"
+          },
+          "escola_id": {
+            "type": "string"
+          },
+          "dia": {
+            "type": "string"
+          },
+          "turno": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "situacao": {
+            "type": "string"
+          },
+          "minutos_atraso": {
+            "type": "string"
+          },
+          "primeira_leitura": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "log_entrada_id": {
+            "type": "string"
+          },
+          "origem": {
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "ajustado_em": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ajustado_por": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "ajustes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 0,
+                "maxItems": 0
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "aluno",
+          "matricula_id",
+          "turma_id",
+          "escola_id",
+          "dia",
+          "turno",
+          "situacao",
+          "minutos_atraso",
+          "primeira_leitura",
+          "log_entrada_id",
+          "origem",
+          "observacao",
+          "ajustado_em",
+          "ajustado_por",
+          "ajustes"
+        ],
+        "title": "PresencaResource"
+      },
+      "RegistrarDispositivoRequest": {
+        "type": "object",
+        "description": "Aparelho para o push: token da Expo e plataforma.",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^Expo(nent)?PushToken\\[[^\\]]+\\]$",
+            "maxLength": 255
+          },
+          "plataforma": {
+            "type": "string",
+            "enum": [
+              "android",
+              "ios"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "plataforma"
+        ],
+        "title": "RegistrarDispositivoRequest"
+      },
+      "RegistrarLeituraRequest": {
+        "type": "object",
+        "description": "Leitura do leitor facial, enviada pelo n8n (R10).",
+        "properties": {
+          "identificador_dispositivo": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "dispositivo_facial_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mac": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "imagem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"imagem\"; \"caminho_imagem\" é o nome do campo na PoC, aceito para o n8n."
+          },
+          "caminho_imagem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data_hora": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Hora do evento no leitor (R11), ISO 8601; sem fuso, São Paulo."
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -180,
+            "maximum": 180
+          },
+          "tipo_movimento_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              null
+            ]
+          }
+        },
+        "required": [
+          "identificador_dispositivo"
+        ],
+        "title": "RegistrarLeituraRequest"
+      },
       "RenovarRequest": {
         "type": "object",
         "properties": {
@@ -4419,6 +7168,14 @@
             ],
             "description": "Aplicativo manda no corpo; navegador manda pelo cookie rs_refresh.",
             "maxLength": 200
+          },
+          "token_push": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Só no sair: o token do push do aparelho, removido junto com a sessão.",
+            "maxLength": 255
           }
         },
         "title": "RenovarRequest"
@@ -4586,6 +7343,20 @@
             ],
             "minimum": -180,
             "maximum": 180
+          },
+          "telefone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 25
+          },
+          "whatsapp": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 25
           }
         },
         "required": [
@@ -4954,7 +7725,36 @@
           "perfis": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "properties": {
+                "codigo": {
+                  "type": "string"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "escola": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "nome": {}
+                  },
+                  "required": [
+                    "id",
+                    "nome"
+                  ]
+                }
+              },
+              "required": [
+                "codigo",
+                "nome",
+                "escola"
+              ]
             }
           }
         },
@@ -5025,7 +7825,29 @@
               {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "descricao": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "id_isup": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "descricao",
+                    "id_isup"
+                  ]
                 }
               },
               {

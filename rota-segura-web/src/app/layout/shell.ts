@@ -266,11 +266,14 @@ export function iniciais(nome: string | null | undefined): string {
     </div>
 
     <main id="conteudo" tabindex="-1" #conteudo>
-      @if (presencaPendente() && !url().startsWith('/cadastros')) {
+      <!-- O dashboard já lê os indicadores oficiais; as outras telas de presença ainda não. -->
+      @if (
+        presencaPendente() && !url().startsWith('/cadastros') && !url().startsWith('/dashboard')
+      ) {
         <p class="rs-nota aviso-presenca" role="status">
-          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, presença,
-          jornada e frequência aparecem zeradas; alunos, escolas, veículos e leitores já mostram os
-          dados cadastrados.
+          As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, presença e
+          jornada aparecem zeradas; o dashboard, alunos, escolas, veículos e leitores já mostram os
+          dados.
         </p>
       }
       <router-outlet />
