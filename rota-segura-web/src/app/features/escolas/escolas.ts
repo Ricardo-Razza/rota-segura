@@ -169,9 +169,11 @@ const ROTULO_FAIXA = { CRITICO: 'Crítico', ATENCAO: 'Atenção', OK: 'Bem' } as
                   </div>
                   <div>
                     <dt class="rs-mono txt--critico">
-                      {{ h.contagem.aguardando + h.contagem.ausentes }}
+                      {{ h.contagem.aguardando + (h.contagem.ausentes ?? 0) }}
                     </dt>
-                    <dd>não embarcaram</dd>
+                    <dd>
+                      {{ h.contagem.divergentes === null ? 'sem chegada' : 'não embarcaram' }}
+                    </dd>
                   </div>
                 </dl>
               </div>

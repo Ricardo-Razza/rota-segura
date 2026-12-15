@@ -1,4 +1,4 @@
-package br.com.rotasegura.dashboard.integration;
+package br.com.rotasegura.presenca.integration;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -8,7 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.com.rotasegura.dashboard.integration.IndicadoresDoCore.Agrupar;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore.Agrupar;
 import br.com.rotasegura.shared.integration.core.CoreFalso;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import java.math.BigDecimal;
@@ -67,5 +67,24 @@ class IndicadoresDoCoreTest {
             assertThat(l.total()).isEqualTo(100);
             assertThat(l.taxaPresenca()).isEqualByComparingTo(new BigDecimal("95.0"));
         });
+    }
+
+    @Test
+    void ausentesDoDiaLeTodasAsPaginasMantendoOsFiltros() {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/frequencia")).withQueryParam("page", equalTo("1")).willReturn(okJson("""
+                {"data":[{"id":1,"aluno":{"id":7,"nome":"Aluno Fictício"},"escola_id":3,"situacao":"ausente"}],
+                 "meta":{"page":1,"per_page":1,"total":2}}""")));
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/frequencia")).withQueryParam("page", equalTo("2")).willReturn(okJson("""
+                {"data":[{"id":2,"aluno":{"id":8,"nome":"Aluna Fictícia"},"escola_id":3,"situacao":"ausente"}],
+                 "meta":{"page":2,"per_page":1,"total":2}}""")));
+
+        var linhas = indicadores.ausentes(LocalDate.of(2026, 12, 15), 3L, 31L).valor();
+
+        CORE.verify(2, getRequestedFor(urlPathEqualTo("/api/v1/frequencia"))
+                .withQueryParam("inicio", equalTo("2026-12-15")).withQueryParam("fim", equalTo("2026-12-15"))
+                .withQueryParam("situacao", equalTo("ausente")).withQueryParam("escola_id", equalTo("3"))
+                .withQueryParam("turma_id", equalTo("31")));
+        assertThat(linhas.itens()).extracting(p -> p.aluno().id()).containsExactly(7L, 8L);
+        assertThat(linhas.itens().get(0).toString()).as("sem nome em log").doesNotContain("Fictício");
     }
 }

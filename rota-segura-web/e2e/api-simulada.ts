@@ -738,6 +738,8 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
           frequencia: 50,
         },
         semPresenca: pagina([JORNADAS[0]]),
+        listaParcial: false,
+        filtroParcial: false,
         desatualizado: false,
         incompleto: false,
       });

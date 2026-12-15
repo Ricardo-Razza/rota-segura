@@ -9,8 +9,8 @@ import br.com.rotasegura.auth.domain.Escopo;
 import br.com.rotasegura.auth.domain.Perfil;
 import br.com.rotasegura.dashboard.domain.FaixaFrequencia;
 import br.com.rotasegura.dashboard.domain.SupressaoPequenosGrupos;
-import br.com.rotasegura.dashboard.integration.IndicadoresDoCore;
-import br.com.rotasegura.dashboard.integration.IndicadoresDoCore.Agrupar;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore.Agrupar;
 import br.com.rotasegura.jornada.application.JornadaService;
 import br.com.rotasegura.jornada.application.JornadaService.Base;
 import br.com.rotasegura.jornada.application.VisaoDoDiaService;
@@ -287,7 +287,7 @@ public class DashboardService {
                     filtro.turmaId()).valor()) {
                 Long escolaId = Conversoes.paraLong(f.chave());
                 if (escolaId != null && atual.podeVerEscola(escolaId)) {
-                    anual.add(new FrequenciaEscola(escolaId, f.nome(), inteiro(f.total()), presentes(f),
+                    anual.add(new FrequenciaEscola(escolaId, f.nome(), inteiro(f.total()), f.contamComoPresentes(),
                             f.taxaPresenca(), FaixaFrequencia.de(f.taxaPresenca())));
                 }
             }
@@ -334,16 +334,11 @@ public class DashboardService {
             String etapa = propriedades.etapaDe(serieDaTurma.get(turmaId)).orElse(SEM_ETAPA);
             long[] soma = somas.computeIfAbsent(etapa, e -> new long[2]);
             soma[0] += inteiro(t.total());
-            soma[1] += presentes(t);
+            soma[1] += t.contamComoPresentes();
         }
         List<FrequenciaEtapa> resultado = new ArrayList<>();
         somas.forEach((etapa, s) -> resultado.add(new FrequenciaEtapa(etapa, s[0], s[1], percentual(s[1], s[0]))));
         return resultado;
-    }
-
-    /** Quem conta como presente na taxa do CORE: presentes, atrasos e saídas antecipadas. */
-    private static long presentes(FrequenciaCoreDto f) {
-        return inteiro(f.presentes()) + inteiro(f.atrasos()) + inteiro(f.saidasAntecipadas());
     }
 
     private static long soma(List<EscolaDia> escolas, Function<EscolaDia, Integer> campo) {

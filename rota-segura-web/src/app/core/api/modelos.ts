@@ -97,8 +97,10 @@ export interface Contagem {
   naEscola: number;
   embarcados: number;
   aguardando: number;
-  ausentes: number;
-  divergentes: number;
+  /** null enquanto nenhuma escola fechou a frequência do dia. */
+  ausentes: number | null;
+  /** null quando a fonte ainda não traz as leituras de embarque e chegada. */
+  divergentes: number | null;
   frequencia: number | null;
 }
 
@@ -108,6 +110,10 @@ export interface PresencaHoje {
   diaLetivo: boolean;
   contagem: Contagem;
   semPresenca: Pagina<LinhaJornada>;
+  /** Há alunos sem chegada fora da lista: a escola ainda não fechou o dia. */
+  listaParcial: boolean;
+  /** Algum filtro não vale para a contagem do dia. */
+  filtroParcial: boolean;
   desatualizado: boolean;
   incompleto: boolean;
 }
@@ -124,6 +130,8 @@ export interface PresencaPeriodo {
   fim: string;
   dias: FrequenciaDoDia[];
   frequenciaMedia: number | null;
+  /** Ano escolar ou turno filtrados, que não se aplicam à frequência por dia. */
+  filtroParcial: boolean;
   desatualizado: boolean;
   incompleto: boolean;
 }

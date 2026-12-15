@@ -16,6 +16,7 @@ import br.com.rotasegura.shared.integration.core.recurso.DiaCalendarioCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.EscolaCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.LeitorCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.PosicaoCoreDto;
+import br.com.rotasegura.shared.integration.core.recurso.PresencaCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.SituacaoCoreDto;
 import br.com.rotasegura.shared.integration.core.recurso.VeiculoCoreDto;
 import br.com.rotasegura.veiculos.integration.DadosVeiculoDto;
@@ -65,7 +66,7 @@ class ContratoCoreTest {
     /** Endpoints que o painel chama (GET). */
     private static final List<String> ENDPOINTS = List.of("/v1/situacao", "/v1/alunos", "/v1/alunos/{aluno}",
             "/v1/veiculos", "/v1/veiculos/{veiculo}/posicao", "/v1/leitores", "/v1/escolas",
-            "/v1/escolas/{escola}/calendario");
+            "/v1/escolas/{escola}/calendario", "/v1/indicadores/dia", "/v1/indicadores/frequencia", "/v1/frequencia");
 
     /**
      * Onde o OpenAPI do CORE está errado ou incompleto, conferido na homologação em 2026-12-05 (chave
@@ -89,7 +90,11 @@ class ContratoCoreTest {
             // OpenAPI: string livre. Os valores são os do SalvarLeitorRequest.
             "LeitorResource.tipo", "{\"type\":\"string\",\"enum\":[\"veicular\",\"escolar\"]}",
             // OpenAPI: string sem formato. Real (hml, 2026-12-06): data ISO, ex. "2026-02-02".
-            "DiaCalendarioResource.dia", "{\"type\":\"string\",\"format\":\"date\"}");
+            "DiaCalendarioResource.dia", "{\"type\":\"string\",\"format\":\"date\"}",
+            // OpenAPI: ids como string. Real (hml, 2026-12-15): inteiros.
+            "PresencaResource.aluno", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"},"
+                    + "\"nome\":{\"type\":\"string\"}}}",
+            "PresencaResource.escola_id", "{\"type\":\"integer\"}");
 
     private static JsonNode raiz;
 
@@ -108,6 +113,7 @@ class ContratoCoreTest {
         raizes.put(LeitorCoreDto.class, SCHEMAS + "LeitorResource");
         raizes.put(EscolaCoreDto.class, SCHEMAS + "EscolaResource");
         raizes.put(DiaCalendarioCoreDto.class, SCHEMAS + "DiaCalendarioResource");
+        raizes.put(PresencaCoreDto.class, SCHEMAS + "PresencaResource");
         raizes.put(PosicaoCoreDto.class, "#" + POSICAO + "/properties/data");
         raizes.put(SituacaoCoreDto.class, "#/paths/~1v1~1situacao/get/responses/200/content/application~1json/schema"
                 + "/properties/data");
