@@ -306,8 +306,17 @@ export interface ResumoAlertas {
   emAnalise: number;
 }
 
+/** Alertas abertos de dias anteriores que já não ocorrem; zerado para quem não pode encerrar em lote. */
+export interface AlertasAntigos {
+  total: number;
+  porSeveridade: Partial<Record<Severidade, number>>;
+  de: string | null;
+  ate: string | null;
+}
+
 export interface ListaDeAlertas {
   resumo: ResumoAlertas;
+  antigos: AlertasAntigos;
   alertas: Pagina<Alerta>;
 }
 

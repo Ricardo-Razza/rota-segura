@@ -9,10 +9,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { auditTime, merge } from 'rxjs';
+import { auditTime, finalize, merge } from 'rxjs';
 import { AlertasAoVivo } from '../../core/alertas/alertas-ao-vivo.service';
 import { carga } from '../../core/api/carga';
-import { Alerta, Severidade, StatusAlerta } from '../../core/api/modelos';
+import { Alerta, AlertasAntigos, Severidade, StatusAlerta } from '../../core/api/modelos';
 import { PainelApi } from '../../core/api/painel-api.service';
 import { SseService } from '../../core/sse/sse.service';
 import { ToastService } from '../../core/toast/toast.service';
@@ -86,6 +86,18 @@ export function rotaDaEntidade(
         />
         <rs-kpi-card rotulo="Em análise" [valor]="resumo()?.emAnalise ?? null" />
       </div>
+
+      @if (antigos(); as an) {
+        <div class="rs-aviso antigos">
+          <p>
+            <strong>{{ quantos(an.total) }} de dias anteriores</strong> continuam abertos, mas a
+            condição já não ocorre ({{ periodo(an) }}).
+          </p>
+          <button type="button" class="rs-botao rs-botao--pequeno" (click)="pedirEncerramento(an)">
+            Encerrar antigos
+          </button>
+        </div>
+      }
 
       <div class="rs-abas" role="tablist" aria-label="Status dos alertas">
         @for (a of abas; track a.status) {
@@ -191,8 +203,53 @@ export function rotaDaEntidade(
         </div>
       </form>
     </dialog>
+
+    <dialog #dialogoAntigos class="rs-dialogo" aria-labelledby="titulo-antigos">
+      @if (encerrando(); as an) {
+        <h2 id="titulo-antigos">Encerrar {{ quantos(an.total) }}?</h2>
+        <ul class="rs-lista">
+          @for (s of severidadesDe(an); track s.rotulo) {
+            <li>
+              <span class="cresce">{{ s.rotulo }}</span><strong>{{ numero(s.total) }}</strong>
+            </li>
+          }
+        </ul>
+        <p class="rs-nota">
+          São alertas abertos {{ periodo(an) }}. Nada é apagado: eles vão para "Resolvidos", com seu
+          usuário e a data. Os de hoje e os em análise não mudam. Não dá para reabrir depois.
+        </p>
+        <div class="rs-pagina__acoes confirmar">
+          <button type="button" class="rs-botao" (click)="dialogoAntigos.close()">Cancelar</button>
+          <button
+            type="button"
+            class="rs-botao rs-botao--primario"
+            [disabled]="enviando()"
+            (click)="confirmarEncerramento(an)"
+          >
+            Encerrar {{ numero(an.total) }}
+          </button>
+        </div>
+      }
+    </dialog>
   `,
   styles: `
+    .antigos {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .antigos p {
+      flex: 1;
+      min-width: 240px;
+      margin: 0;
+    }
+    .cresce {
+      flex: 1;
+    }
+    .confirmar {
+      margin-top: 12px;
+    }
     .alerta {
       align-items: flex-start;
       flex-wrap: wrap;
@@ -243,6 +300,11 @@ export class Alertas {
   protected readonly comentario = signal('');
   protected readonly erroComentario = signal(false);
   private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
+  /** O que a pessoa viu ao abrir a confirmação: a quantidade não muda com o diálogo aberto. */
+  protected readonly encerrando = signal<AlertasAntigos | null>(null);
+  protected readonly enviando = signal(false);
+  private readonly dialogoAntigos =
+    viewChild.required<ElementRef<HTMLDialogElement>>('dialogoAntigos');
 
   protected readonly lista = carga(
     () =>
@@ -254,6 +316,10 @@ export class Alertas {
     { vazio: (l) => l.alertas.total === 0, desatualizado: () => false },
   );
   protected readonly resumo = computed(() => this.lista.dados()?.resumo ?? null);
+  protected readonly antigos = computed(() => {
+    const antigos = this.lista.dados()?.antigos;
+    return antigos?.total ? antigos : null;
+  });
   protected readonly alertas = computed(() => this.lista.dados()?.alertas.itens ?? []);
   protected readonly tituloLista = computed(
     () => ABAS.find((a) => a.status === this.status())!.rotulo,
@@ -320,6 +386,51 @@ export class Alertas {
       this.toasts.mostrar('Alerta resolvido.', 'sucesso');
       this.atualizar();
     });
+  }
+
+  protected numero(valor: number): string {
+    return valor.toLocaleString('pt-BR');
+  }
+
+  protected quantos(total: number): string {
+    return `${this.numero(total)} ${total === 1 ? 'alerta' : 'alertas'}`;
+  }
+
+  protected periodo(a: AlertasAntigos): string {
+    const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
+    return dia(a.de) === dia(a.ate) ? `em ${dia(a.de)}` : `de ${dia(a.de)} a ${dia(a.ate)}`;
+  }
+
+  protected severidadesDe(a: AlertasAntigos): { rotulo: string; total: number }[] {
+    return (Object.keys(SEVERIDADE) as Severidade[])
+      .map((s) => ({ rotulo: SEVERIDADE[s].rotulo, total: a.porSeveridade[s] ?? 0 }))
+      .filter((s) => s.total > 0);
+  }
+
+  protected pedirEncerramento(a: AlertasAntigos): void {
+    this.encerrando.set(a);
+    this.dialogoAntigos().nativeElement.showModal();
+  }
+
+  protected confirmarEncerramento(a: AlertasAntigos): void {
+    this.enviando.set(true);
+    this.api
+      .encerrarAlertasAntigos(a.total)
+      .pipe(
+        finalize(() => {
+          this.enviando.set(false);
+          this.dialogoAntigos().nativeElement.close();
+          this.atualizar();
+        }),
+      )
+      .subscribe((r) =>
+        this.toasts.mostrar(
+          r.encerrados === 1
+            ? '1 alerta encerrado.'
+            : `${this.numero(r.encerrados)} alertas encerrados.`,
+          'sucesso',
+        ),
+      );
   }
 
   private atualizar(): void {

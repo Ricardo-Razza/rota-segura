@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
@@ -17,6 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import br.com.rotasegura.alertas.application.CicloDeOperacao;
 import br.com.rotasegura.alertas.domain.Alerta;
 import br.com.rotasegura.alertas.domain.AlertaRepository;
+import br.com.rotasegura.alertas.domain.EntidadeAlerta;
+import br.com.rotasegura.alertas.domain.Ocorrencia;
 import br.com.rotasegura.alertas.domain.TipoAlerta;
 import br.com.rotasegura.alunos.integration.AlunoDto;
 import br.com.rotasegura.alunos.integration.FonteDeAlunos;
@@ -48,6 +51,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
@@ -325,6 +329,59 @@ class OperacaoEndpointsTest {
         mvc.perform(patch("/api/v1/alertas/" + id).with(token("DIRETOR", List.of(60L), List.of()))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"EM_ANALISE\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void encerraSoOsAlertasDeDiasAnterioresQueJaNaoOcorremEComAQuantidadeConfirmada() throws Exception {
+        ciclo.executar();
+        long deHoje = alertas.count();
+        Alerta antigo = alertas.save(alertaDe("2026-03-09", "901"));
+        Alerta emAnalise = alertaDe("2026-03-09", "902");
+        emAnalise.assumir(5L, AGORA);
+        emAnalise = alertas.save(emAnalise);
+        Alerta aindaOcorre = Alerta.abrir(ocorrencia("2026-03-09", "903"), AGORA.minusSeconds(86_400));
+        aindaOcorre = alertas.save(aindaOcorre);
+
+        mvc.perform(get("/api/v1/alertas").with(perfil("GESTAO")))
+                .andExpect(jsonPath("$.antigos.total").value(1))
+                .andExpect(jsonPath("$.antigos.porSeveridade.CRITICO").value(1))
+                .andExpect(jsonPath("$.antigos.de").value("2026-03-09T11:00:00Z"));
+        mvc.perform(get("/api/v1/alertas").with(token("DIRETOR", List.of(60L), List.of())))
+                .andExpect(jsonPath("$.antigos.total").value(0));
+
+        mvc.perform(encerrarAntigos(1).with(token("DIRETOR", List.of(60L), List.of())))
+                .andExpect(status().isForbidden());
+        mvc.perform(encerrarAntigos(2).with(perfil("GESTAO"))).andExpect(status().isConflict());
+        assertThat(alertas.findById(antigo.getId()).orElseThrow().getStatus().name()).isEqualTo("ABERTO");
+
+        mvc.perform(encerrarAntigos(1).with(perfil("GESTAO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.encerrados").value(1));
+
+        Alerta encerrado = alertas.findById(antigo.getId()).orElseThrow();
+        assertThat(encerrado.getStatus().name()).isEqualTo("RESOLVIDO");
+        assertThat(encerrado.getResolvidoPor()).isEqualTo(1L);
+        assertThat(encerrado.getComentario()).contains("dia anterior");
+        assertThat(alertas.findById(emAnalise.getId()).orElseThrow().getStatus().name()).isEqualTo("EM_ANALISE");
+        assertThat(alertas.findById(aindaOcorre.getId()).orElseThrow().getStatus().name()).isEqualTo("ABERTO");
+        assertThat(alertas.count()).as("nada é apagado").isEqualTo(deHoje + 3);
+    }
+
+    private static Ocorrencia ocorrencia(String dia, String alunoId) {
+        return new Ocorrencia(TipoAlerta.EMBARCOU_SEM_CHEGADA, Severidade.CRITICO, EntidadeAlerta.ALUNO, alunoId,
+                "AF #" + alunoId, dia, "Aluno AF #" + alunoId + " embarcou e não passou no leitor.", 50L, 7L);
+    }
+
+    /** Alerta de outro dia cuja condição já cessou. */
+    private static Alerta alertaDe(String dia, String alunoId) {
+        Alerta alerta = Alerta.abrir(ocorrencia(dia, alunoId), Instant.parse(dia + "T11:00:00Z"));
+        alerta.cessar();
+        return alerta;
+    }
+
+    private static MockHttpServletRequestBuilder encerrarAntigos(int quantidade) {
+        return post("/api/v1/alertas/antigos/encerrar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"quantidade\":" + quantidade + "}");
     }
 
     @Test

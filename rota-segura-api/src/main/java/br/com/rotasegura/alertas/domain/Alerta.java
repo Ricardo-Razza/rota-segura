@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * Alerta deduplicado: um por chave (tipo + entidade + janela). Reaparecer a mesma condição soma uma
@@ -137,6 +138,11 @@ public class Alerta {
     /** A condição não apareceu nesta avaliação. */
     public void cessar() {
         ativo = false;
+    }
+
+    /** Aberto num dia anterior a {@code hoje} e a condição já não ocorre: ninguém tratou e nada mais o fecha. */
+    public boolean antigo(LocalDate hoje) {
+        return status == StatusAlerta.ABERTO && !ativo && janela.compareTo(hoje.toString()) < 0;
     }
 
     public void assumir(Long usuarioId, Instant em) {

@@ -156,6 +156,13 @@ export class PainelApi {
     return this.http.patch<Alerta>(`${API}/alertas/${id}`, { status, comentario });
   }
 
+  /** Encerra em lote; a API recusa se a quantidade confirmada mudou. */
+  encerrarAlertasAntigos(quantidade: number): Observable<{ encerrados: number }> {
+    return this.http.post<{ encerrados: number }>(`${API}/alertas/antigos/encerrar`, {
+      quantidade,
+    });
+  }
+
   // ----- Dashboard
   dashboard(filtros: Parametros): Observable<ResumoDashboard> {
     return this.http.get<ResumoDashboard>(`${API}/dashboard/resumo`, {

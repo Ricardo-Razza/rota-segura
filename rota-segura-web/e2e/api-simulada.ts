@@ -368,6 +368,12 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
   const estado = {
     logado: false,
     alerta: alertaInicial(),
+    antigos: {
+      total: 1604,
+      porSeveridade: { CRITICO: 900, ATENCAO: 704 },
+      de: '2026-03-02T11:00:00Z',
+      ate: '2026-03-20T11:00:00Z',
+    } as { total: number; porSeveridade: object; de: string | null; ate: string | null },
     escolas: [
       {
         id: 1,
@@ -436,7 +442,12 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
     if (caminho === '/alertas' && metodo === 'GET') {
       const status = url.searchParams.get('status');
       const itens = !status || status === estado.alerta.status ? [estado.alerta] : [];
-      return json({ resumo: resumo(), alertas: pagina(itens) });
+      return json({ resumo: resumo(), antigos: estado.antigos, alertas: pagina(itens) });
+    }
+    if (caminho === '/alertas/antigos/encerrar' && metodo === 'POST') {
+      const encerrados = estado.antigos.total;
+      estado.antigos = { total: 0, porSeveridade: {}, de: null, ate: null };
+      return json({ encerrados });
     }
     if (caminho === `/alertas/${estado.alerta.id}` && metodo === 'PATCH') {
       const corpo = req.postDataJSON() as { status: string; comentario?: string };

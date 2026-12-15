@@ -58,6 +58,17 @@ test('login, jornada, perfil do aluno, alerta resolvido e CSV exportado', async 
     .fill('Responsável confirmou que o aluno desceu antes da escola.');
   await dialogo.getByRole('button', { name: 'Resolver' }).click();
   await expect(page.getByText('Alerta resolvido.')).toBeVisible();
+  // Alertas antigos: só encerra depois de mostrar a quantidade e a pessoa confirmar
+  const encerrou = () => api.chamadas.includes('POST /alertas/antigos/encerrar');
+  await page.getByRole('button', { name: 'Encerrar antigos' }).click();
+  const antigos = page.getByRole('dialog', { name: 'Encerrar 1.604 alertas?' });
+  await antigos.getByRole('button', { name: 'Cancelar' }).click();
+  expect(encerrou()).toBe(false);
+  await page.getByRole('button', { name: 'Encerrar antigos' }).click();
+  await antigos.getByRole('button', { name: 'Encerrar 1.604' }).click();
+  await expect(page.getByText('1.604 alertas encerrados.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Encerrar antigos' })).toHaveCount(0);
+  expect(encerrou()).toBe(true);
   expect(api.chamadas).toContain('PATCH /alertas/900');
 
   // Relatórios: "7 dias" já vem selecionado, a exportação não fica bloqueada
