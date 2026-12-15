@@ -4,7 +4,11 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
+# O Maven Central às vezes recusa o download: tenta de novo antes de falhar o build.
+RUN chmod +x mvnw && for i in 1 2 3 4 5; do \
+        ./mvnw -q -B dependency:go-offline && exit 0; \
+        echo "Download do Maven falhou (tentativa $i de 5)."; sleep $((i * 10)); \
+    done; exit 1
 COPY src/ src/
 RUN ./mvnw -q -B package -DskipTests && cp target/rota-segura-api-*.jar app.jar
 

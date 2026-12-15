@@ -22,6 +22,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # O Maven Central às vezes recusa o download nos runners do GitHub: tenta de novo antes de falhar.
+      - name: Baixar o Maven
+        run: for i in 1 2 3 4 5; do ./mvnw -v && exit 0; sleep $((i * 10)); done; exit 1
       # verify = testes (Testcontainers usa o Docker do runner) + checagem JaCoCo >= 80% em domain/application.
       - run: ./mvnw -B verify
       - uses: actions/upload-artifact@v4
