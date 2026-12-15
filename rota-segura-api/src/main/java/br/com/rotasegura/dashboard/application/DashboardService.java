@@ -9,6 +9,8 @@ import br.com.rotasegura.auth.domain.Escopo;
 import br.com.rotasegura.auth.domain.Perfil;
 import br.com.rotasegura.dashboard.domain.FaixaFrequencia;
 import br.com.rotasegura.dashboard.domain.SupressaoPequenosGrupos;
+import br.com.rotasegura.dashboard.integration.IndicadoresDoCore;
+import br.com.rotasegura.dashboard.integration.IndicadoresDoCore.Agrupar;
 import br.com.rotasegura.jornada.application.JornadaService;
 import br.com.rotasegura.jornada.application.JornadaService.Base;
 import br.com.rotasegura.jornada.application.VisaoDoDiaService;
@@ -20,6 +22,11 @@ import br.com.rotasegura.jornada.domain.TipoLeitor;
 import br.com.rotasegura.presenca.application.CalendarioLetivo;
 import br.com.rotasegura.shared.application.CentralDeEventos;
 import br.com.rotasegura.shared.integration.Conversoes;
+import br.com.rotasegura.shared.integration.ResultadoCache;
+import br.com.rotasegura.shared.integration.core.recurso.FrequenciaCoreDto;
+import br.com.rotasegura.shared.integration.core.recurso.IndicadoresDiaCoreDto;
+import br.com.rotasegura.shared.integration.core.recurso.IndicadoresDiaCoreDto.EscolaDia;
+import br.com.rotasegura.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.rotasegura.veiculos.application.StatusVeiculosService;
 import br.com.rotasegura.veiculos.application.StatusVeiculosService.EstadoVeiculo;
 import java.math.BigDecimal;
@@ -58,10 +65,13 @@ public class DashboardService {
     private final CentralDeEventos eventos;
     private final EscopoService escopo;
     private final DashboardProperties propriedades;
+    private final FontesDeDadosProperties fontes;
+    private final IndicadoresDoCore indicadores;
 
     public DashboardService(JornadaService jornadas, VisaoDoDiaService visao, CatalogoAlunosService catalogo,
                             CalendarioLetivo calendario, StatusVeiculosService veiculos, AlertasService alertas,
-                            CentralDeEventos eventos, EscopoService escopo, DashboardProperties propriedades) {
+                            CentralDeEventos eventos, EscopoService escopo, DashboardProperties propriedades,
+                            FontesDeDadosProperties fontes, IndicadoresDoCore indicadores) {
         this.jornadas = jornadas;
         this.visao = visao;
         this.catalogo = catalogo;
@@ -71,6 +81,8 @@ public class DashboardService {
         this.eventos = eventos;
         this.escopo = escopo;
         this.propriedades = propriedades;
+        this.fontes = fontes;
+        this.indicadores = indicadores;
     }
 
     public ResumoDashboard resumo(FiltroAlunos filtro) {
@@ -81,6 +93,9 @@ public class DashboardService {
         Base base = jornadas.carregarBase();
         LocalDate hoje = jornadas.hoje();
         int anoLetivo = filtro.anoLetivoOu(hoje.getYear());
+        if (!fontes.presencaDisponivel()) {
+            return resumoDoCore(filtro, atual, base, hoje, anoLetivo);
+        }
 
         List<Linha> linhasHoje = visao.montar(hoje, filtro, atual, base).linhas();
         List<Linha> esperadosHoje = linhasHoje.stream().filter(Linha::esperado).toList();
@@ -108,7 +123,7 @@ public class DashboardService {
                 matriculas(base, filtro, atual, anoLetivo),
                 porEscolaHoje(esperadosHoje),
                 anualPorEscola(base, filtro, atual, anoLetivo, hoje),
-                porAnoEscolar(esperadosHoje),
+                porAnoEscolar(esperadosHoje.stream().map(Linha::aluno).toList()),
                 eventos.conectadosPorPerfil(),
                 base.desatualizado(), base.incompleto());
     }
@@ -228,14 +243,119 @@ public class DashboardService {
         return resultado;
     }
 
-    private static List<PorAnoEscolar> porAnoEscolar(List<Linha> esperados) {
+    private static List<PorAnoEscolar> porAnoEscolar(List<AlunoResumo> alunos) {
         Map<String, List<AlunoResumo>> grupos = new TreeMap<>();
-        esperados.forEach(l -> grupos.computeIfAbsent(
-                l.aluno().anoEscolar() == null ? "Não informado" : l.aluno().anoEscolar(), k -> new ArrayList<>()).add(l.aluno()));
+        alunos.forEach(a -> grupos.computeIfAbsent(
+                a.anoEscolar() == null ? "Não informado" : a.anoEscolar(), k -> new ArrayList<>()).add(a));
         List<PorAnoEscolar> resultado = new ArrayList<>();
         grupos.forEach((ano, lista) -> resultado.add(new PorAnoEscolar(ano, lista.size(),
                 lista.stream().map(AlunoResumo::turmaId).filter(t -> t != null).distinct().count(), null)));
         return resultado;
+    }
+
+    /**
+     * Dashboard com a presença da API v1 do CORE: os números de frequência vêm de {@code /indicadores/dia} e
+     * {@code /indicadores/frequencia}, sem recalcular a regra do CORE. Matrículas e série das turmas vêm do cadastro
+     * (alunos do CORE); veículos, alertas e conectados continuam do painel.
+     * <p>
+     * shortcut: o filtro de ano escolar não chega ao CORE (ele filtra só por escola e turma); pedir ao CORE se a
+     * escola sentir falta.
+     */
+    private ResumoDashboard resumoDoCore(FiltroAlunos filtro, Escopo atual, Base base, LocalDate hoje, int anoLetivo) {
+        ResultadoCache<IndicadoresDiaCoreDto> dia = indicadores.dia(hoje, filtro.escolaId());
+        List<EscolaDia> escolas = dia.valor().escolas() == null ? List.of() : dia.valor().escolas().stream()
+                .filter(e -> e != null && e.escola() != null && atual.podeVerEscola(e.escola().id())).toList();
+        long matriculados = soma(escolas, EscolaDia::matriculados);
+        long chegaram = soma(escolas, EscolaDia::chegaramNaEscola);
+        long emRota = veiculos.status().porEstado().getOrDefault(EstadoVeiculo.EM_ROTA, 0L);
+        Kpis kpis = new Kpis(matriculados, percentual(chegaram, matriculados), chegaram, emRota,
+                alertas.resumoAtual().abertos(), calendario.ehLetivo(hoje));
+
+        List<FrequenciaEscola> hojePorEscola = new ArrayList<>();
+        for (EscolaDia e : escolas) {
+            BigDecimal freq = percentual(inteiro(e.chegaramNaEscola()), inteiro(e.matriculados()));
+            hojePorEscola.add(new FrequenciaEscola(e.escola().id(), e.escola().nome(), inteiro(e.matriculados()),
+                    inteiro(e.chegaramNaEscola()), freq, FaixaFrequencia.de(freq)));
+        }
+        ordenar(hojePorEscola);
+
+        LocalDate inicioAno = LocalDate.of(anoLetivo, 1, 1);
+        LocalDate fimAno = anoLetivo == hoje.getYear() ? hoje : LocalDate.of(anoLetivo, 12, 31);
+        List<FrequenciaEscola> anual = new ArrayList<>();
+        if (!fimAno.isBefore(inicioAno)) {
+            for (FrequenciaCoreDto f : indicadores.frequencia(inicioAno, fimAno, Agrupar.ESCOLA, filtro.escolaId(),
+                    filtro.turmaId()).valor()) {
+                Long escolaId = Conversoes.paraLong(f.chave());
+                if (escolaId != null && atual.podeVerEscola(escolaId)) {
+                    anual.add(new FrequenciaEscola(escolaId, f.nome(), inteiro(f.total()), presentes(f),
+                            f.taxaPresenca(), FaixaFrequencia.de(f.taxaPresenca())));
+                }
+            }
+            ordenar(anual);
+        }
+
+        List<AlunoResumo> doAno = atual.filtrar(catalogo.doAno(base, anoLetivo).stream().filter(filtro::aceita).toList(),
+                AlunoResumo::escolaId, AlunoResumo::veiculoId);
+        Map<Long, String> serieDaTurma = new HashMap<>();
+        doAno.forEach(a -> {
+            if (a.turmaId() != null && a.anoEscolar() != null) {
+                serieDaTurma.putIfAbsent(a.turmaId(), a.anoEscolar());
+            }
+        });
+        boolean hojeLetivo = calendario.ehLetivo(hoje);
+        List<LocalDate> dias = new ArrayList<>(calendario.letivosAntes(hoje, DIAS_FREQUENCIA_ETAPA - (hojeLetivo ? 1 : 0)));
+        if (hojeLetivo) {
+            dias.add(hoje);
+        }
+        List<FrequenciaEtapa> etapas = dias.isEmpty() ? porEtapaDoCore(List.of(), serieDaTurma, propriedades)
+                : porEtapaDoCore(indicadores.frequencia(Collections.min(dias), hoje, Agrupar.TURMA, filtro.escolaId(),
+                filtro.turmaId()).valor(), serieDaTurma, propriedades);
+
+        boolean desatualizado = base.desatualizado() || dia.desatualizado();
+        return new ResumoDashboard(hoje, jornadas.agora(), anoLetivo, kpis, propriedades.etapasConfiguradas(), etapas,
+                matriculas(base, filtro, atual, anoLetivo), hojePorEscola, anual, porAnoEscolar(doAno),
+                eventos.conectadosPorPerfil(), desatualizado, base.incompleto());
+    }
+
+    /**
+     * Frequência por etapa somando as contagens do CORE por turma ({@code agrupar=turma}); a etapa sai da série da
+     * turma no cadastro. Turma do escopo sem série conhecida cai em "Sem etapa". Só turmas presentes no mapa
+     * (alunos visíveis no escopo e no filtro) entram na conta.
+     */
+    static List<FrequenciaEtapa> porEtapaDoCore(List<FrequenciaCoreDto> turmas, Map<Long, String> serieDaTurma,
+                                                DashboardProperties propriedades) {
+        Map<String, long[]> somas = new LinkedHashMap<>();
+        propriedades.etapas().keySet().forEach(e -> somas.put(e, new long[2]));
+        for (FrequenciaCoreDto t : turmas) {
+            Long turmaId = Conversoes.paraLong(t.chave());
+            if (turmaId == null || !serieDaTurma.containsKey(turmaId)) {
+                continue;
+            }
+            String etapa = propriedades.etapaDe(serieDaTurma.get(turmaId)).orElse(SEM_ETAPA);
+            long[] soma = somas.computeIfAbsent(etapa, e -> new long[2]);
+            soma[0] += inteiro(t.total());
+            soma[1] += presentes(t);
+        }
+        List<FrequenciaEtapa> resultado = new ArrayList<>();
+        somas.forEach((etapa, s) -> resultado.add(new FrequenciaEtapa(etapa, s[0], s[1], percentual(s[1], s[0]))));
+        return resultado;
+    }
+
+    /** Quem conta como presente na taxa do CORE: presentes, atrasos e saídas antecipadas. */
+    private static long presentes(FrequenciaCoreDto f) {
+        return inteiro(f.presentes()) + inteiro(f.atrasos()) + inteiro(f.saidasAntecipadas());
+    }
+
+    private static long soma(List<EscolaDia> escolas, Function<EscolaDia, Integer> campo) {
+        return escolas.stream().mapToLong(e -> inteiro(campo.apply(e))).sum();
+    }
+
+    private static long inteiro(Integer valor) {
+        return valor == null ? 0 : valor;
+    }
+
+    private static void ordenar(List<FrequenciaEscola> lista) {
+        lista.sort(Comparator.comparing(FrequenciaEscola::frequencia, Comparator.nullsLast(Comparator.reverseOrder())));
     }
 
     /** Indicadores sensíveis: só GESTAO/SECRETARIA (garantido no controller) e só agregados com supressão. */

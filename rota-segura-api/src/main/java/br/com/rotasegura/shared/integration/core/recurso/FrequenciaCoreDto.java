@@ -1,0 +1,18 @@
+package br.com.rotasegura.shared.integration.core.recurso;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import java.math.BigDecimal;
+
+/**
+ * Uma linha de {@code GET /indicadores/frequencia} do CORE.
+ *
+ * @param chave        o dia, o id da escola ou o id da turma, conforme {@code agrupar}
+ * @param taxaPresenca presentes, atrasos e saídas antecipadas sobre o total, em %; nula sem total
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+public record FrequenciaCoreDto(String chave, String nome, Integer presentes, Integer atrasos, Integer ausentes,
+                                Integer saidasAntecipadas, Integer total, BigDecimal taxaPresenca) {
+}
