@@ -4,8 +4,9 @@ import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { convertToParamMap, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AnaliseFrota, GrupoFrequencia } from '../../core/api/modelos';
+import { AnaliseFrequencia, AnaliseFrota, GrupoFrequencia } from '../../core/api/modelos';
 import { Grafico } from '../../shared/graficos/grafico';
+import { AbaFrequencia } from './aba-frequencia';
 import { AbaFrota } from './aba-frota';
 import { Analises } from './analises';
 import {
@@ -277,5 +278,59 @@ describe('tela de Análises', () => {
     expect(tela.querySelector('tbody th')?.textContent).toContain('AAA0A07');
     expect(tela.textContent).toContain('chegaram em até 40 min');
     http.verify();
+  });
+});
+
+describe('aba de frequência', () => {
+  async function abrir(abaixoDoLimite: AnaliseFrequencia['abaixoDoLimite']): Promise<string> {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.overrideComponent(AbaFrequencia, {
+      remove: { imports: [Grafico] },
+      add: { imports: [GraficoFalso] },
+    });
+    const fixture = TestBed.createComponent(AbaFrequencia);
+    fixture.componentRef.setInput('parametros', {});
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const resposta: AnaliseFrequencia = {
+      periodo: { inicio: '2026-12-14', fim: '2026-12-15' },
+      referencia: null,
+      granularidade: 'DIA',
+      frequencia: { atual: 62.5, anterior: null, variacao: null },
+      diasLetivos: 2,
+      alunosAvaliados: 4,
+      abaixoDoLimite,
+      limiteRisco: 75,
+      serie: [],
+      serieReferencia: [],
+      porEscola: [],
+      porEtapa: [],
+      porTurno: [],
+      porDiaSemana: [],
+      etapasConfiguradas: true,
+      desatualizado: false,
+      incompleto: false,
+    };
+    TestBed.inject(HttpTestingController)
+      .expectOne((r) => r.url.endsWith('/analises/frequencia'))
+      .flush(resposta);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const cartoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('rs-indicador')];
+    return cartoes.find((c) => c.textContent?.includes('abaixo de 75%'))?.textContent ?? '';
+  }
+
+  it('sem frequência por aluno avisa que o risco não está disponível, em vez de mostrar zero', async () => {
+    const cartao = await abrir(null);
+    expect(cartao).toContain('ainda não disponível');
+    expect(cartao).toContain('—');
+  });
+
+  it('com frequência por aluno mostra a contagem', async () => {
+    const cartao = await abrir({ atual: 3, anterior: null, variacao: null });
+    expect(cartao).toContain('3');
+    expect(cartao).not.toContain('ainda não disponível');
   });
 });

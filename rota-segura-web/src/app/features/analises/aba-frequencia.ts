@@ -40,16 +40,21 @@ import { IndicadorAnalise } from './indicador';
         legenda="escolas acima de 85%"
       />
       <rs-indicador
-        [valor]="a ? '' + (a.abaixoDoLimite.atual ?? 0) : '—'"
+        [valor]="a?.abaixoDoLimite ? '' + (a!.abaixoDoLimite!.atual ?? 0) : '—'"
         [tom]="(a?.abaixoDoLimite?.atual ?? 0) > 0 ? 'atencao' : 'neutro'"
         [variacao]="a?.abaixoDoLimite?.variacao ?? null"
         unidade="%"
         [maiorEhMelhor]="false"
-        [legenda]="'alunos abaixo de ' + (a?.limiteRisco ?? 75) + '% de frequência'"
+        [legenda]="
+          'alunos abaixo de ' +
+          (a?.limiteRisco ?? 75) +
+          '% de frequência' +
+          (a && !a.abaixoDoLimite ? ' · ainda não disponível' : '')
+        "
       />
       <rs-indicador
         [valor]="a ? '' + a.diasLetivos : '—'"
-        [legenda]="'dias letivos com leitura · ' + (a?.alunosAvaliados ?? 0) + ' alunos'"
+        [legenda]="'dias letivos com frequência · ' + (a?.alunosAvaliados ?? 0) + ' alunos'"
       />
     </div>
 

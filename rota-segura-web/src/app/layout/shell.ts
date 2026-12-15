@@ -270,8 +270,7 @@ export function iniciais(nome: string | null | undefined): string {
       @if (avisoDeLeituras()) {
         <p class="rs-nota aviso-presenca" role="status">
           As leituras de embarque e chegada ainda estão sendo integradas. Por enquanto, jornada,
-          embarques, análises de frequência e relatórios aparecem zerados; o dashboard, a presença e
-          os cadastros já mostram os dados.
+          embarques da frota e relatórios aparecem zerados; as outras telas já mostram os dados.
         </p>
       }
       <router-outlet />
@@ -665,16 +664,22 @@ export class Shell implements OnDestroy {
   protected readonly avisoDeLeituras = computed(
     () =>
       this.presencaPendente() &&
-      !['/cadastros', '/dashboard', '/presenca', '/escolas'].some((r) => this.url().startsWith(r)),
+      !['/cadastros', '/dashboard', '/presenca', '/escolas'].some((r) =>
+        this.url().startsWith(r),
+      ) &&
+      // Em Análises, só a aba de frota depende das leituras.
+      (!this.url().startsWith('/analises') || this.endereco().includes('aba=frota')),
   );
 
-  protected readonly url = toSignal(
+  /** Endereço com os parâmetros; as telas do menu usam só o caminho. */
+  private readonly endereco = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map((e) => caminho(e.urlAfterRedirects)),
+      map((e) => e.urlAfterRedirects),
     ),
-    { initialValue: caminho(this.router.url) },
+    { initialValue: this.router.url },
   );
+  protected readonly url = computed(() => caminho(this.endereco()));
 
   protected readonly perfil = computed(() => {
     const usuario = this.auth.usuario();
