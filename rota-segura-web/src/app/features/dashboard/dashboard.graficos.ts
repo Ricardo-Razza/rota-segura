@@ -94,7 +94,8 @@ export function linhasMatriculas(m: ResumoDashboard['matriculas']): Record<strin
   return {
     tooltip: { trigger: 'axis' },
     legend: { top: 0 },
-    grid: { left: 40, right: 20, top: 30, bottom: 40 },
+    // Espaço para o valor do ponto mais alto não bater na legenda.
+    grid: { left: 40, right: 20, top: 52, bottom: 40 },
     xAxis: eixoDeCategorias(categorias, 10),
     yAxis: { type: 'value', minInterval: 1 },
     series: anos.map((ano) => {

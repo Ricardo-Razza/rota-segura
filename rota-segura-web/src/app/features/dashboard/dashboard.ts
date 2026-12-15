@@ -225,49 +225,53 @@ interface LinhaAnoEscolar {
           />
         </rs-chart-card>
 
-        <rs-chart-card
-          titulo="Frequência por etapa (7 dias letivos)"
-          [estado]="estadoEtapas()"
-          [atualizadoEm]="resumo.atualizadoEm()"
-          mensagemVazio="Etapas não configuradas: defina rota-segura.dashboard.etapas no backend."
-          (tentarDeNovo)="resumo.recarregar()"
-        >
-          <rs-grafico
-            [opcoes]="graficoEtapas()"
-            descricao="Frequência por etapa nos últimos 7 dias letivos, calculada separadamente para cada etapa"
-          />
-        </rs-chart-card>
+        @if (resumo.dados()?.etapasConfiguradas) {
+          <rs-chart-card
+            titulo="Frequência por etapa (7 dias letivos)"
+            [estado]="estadoDe(resumo.dados()?.frequenciaPorEtapa?.length ?? 0)"
+            [atualizadoEm]="resumo.atualizadoEm()"
+            mensagemVazio="Sem frequência por etapa nos últimos dias letivos."
+            (tentarDeNovo)="resumo.recarregar()"
+          >
+            <rs-grafico
+              [opcoes]="graficoEtapas()"
+              descricao="Frequência por etapa nos últimos 7 dias letivos, calculada separadamente para cada etapa"
+            />
+          </rs-chart-card>
+        }
 
         <rs-chart-card
-          titulo="Matrículas por etapa"
+          [titulo]="'Matrículas por ' + grupoMatriculas()"
           [estado]="estadoDe(anosMatricula())"
           [atualizadoEm]="resumo.atualizadoEm()"
           (tentarDeNovo)="resumo.recarregar()"
         >
-          @if (resumo.dados()?.matriculas?.agrupamento === 'ANO_ESCOLAR') {
-            <p class="rs-nota">Etapas não configuradas: agrupado por ano escolar.</p>
-          }
           <rs-grafico
             [opcoes]="graficoMatriculas()"
-            descricao="Matrículas por etapa, uma linha por ano letivo, com o ano atual destacado"
+            [descricao]="
+              'Matrículas por ' +
+              grupoMatriculas() +
+              ', uma linha por ano letivo, com o ano atual destacado'
+            "
           />
         </rs-chart-card>
 
         <rs-chart-card
-          titulo="Alunos, turmas e docentes por ano escolar"
+          class="baixo"
+          titulo="Alunos e turmas por ano escolar"
           [estado]="estadoDe(porAnoEscolar().length)"
           [atualizadoEm]="resumo.atualizadoEm()"
           (tentarDeNovo)="resumo.recarregar()"
         >
           <rs-data-table
-            legenda="Alunos, turmas e docentes por ano escolar"
+            legenda="Alunos e turmas por ano escolar"
             [colunas]="colunasAno"
             [linhas]="porAnoEscolar()"
           />
-          <p class="rs-nota">Docentes: a API autorizada não informa (aparece "—").</p>
         </rs-chart-card>
 
         <rs-chart-card
+          class="baixo"
           titulo="Usuários conectados agora"
           [estado]="resumo.estado()"
           [atualizadoEm]="resumo.atualizadoEm()"
@@ -287,7 +291,8 @@ interface LinhaAnoEscolar {
         <rs-situacao-core />
       </div>
 
-      @if (podeVerSensiveis()) {
+      <!-- Sem fonte para estes dados, o quadro não aparece. -->
+      @if (sensiveis.estado() === 'erro' || sensiveis.dados()?.disponivel) {
         <rs-chart-card
           titulo="Indicadores sensíveis (agregados)"
           [estado]="sensiveis.estado()"
@@ -295,9 +300,6 @@ interface LinhaAnoEscolar {
           (tentarDeNovo)="sensiveis.recarregar()"
         >
           @if (sensiveis.dados(); as s) {
-            @if (!s.disponivel) {
-              <p class="rs-nota">{{ s.motivo || 'Indicadores indisponíveis.' }}</p>
-            }
             @for (ind of s.indicadores; track ind.nome) {
               <h3>{{ ind.nome }}</h3>
               <ul class="rs-lista">
@@ -652,19 +654,14 @@ export class Dashboard {
       total,
     })),
   );
-  protected readonly estadoEtapas = computed(() => {
-    const r = this.resumo.dados();
-    if (r && (!r.etapasConfiguradas || r.frequenciaPorEtapa.length === 0)) {
-      return 'vazio' as const;
-    }
-    return this.resumo.estado();
-  });
+  protected readonly grupoMatriculas = computed(() =>
+    this.resumo.dados()?.matriculas.agrupamento === 'ETAPA' ? 'etapa' : 'ano escolar',
+  );
 
   protected readonly colunasAno: Coluna<LinhaAnoEscolar>[] = [
     { chave: 'ano', titulo: 'Ano escolar', valor: (l) => l.anoEscolar },
     { chave: 'alunos', titulo: 'Alunos', valor: (l) => l.alunos, alinhar: 'direita' },
     { chave: 'turmas', titulo: 'Turmas', valor: (l) => l.turmas, alinhar: 'direita' },
-    { chave: 'docentes', titulo: 'Docentes', valor: (l) => l.docentes, alinhar: 'direita' },
   ];
 
   private readonly router = inject(Router);

@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, input } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { PresencaHoje } from '../../core/api/modelos';
 import { Grafico } from '../../shared/graficos/grafico';
@@ -13,6 +14,8 @@ class GraficoFalso {
   readonly opcoes = input<unknown>();
   readonly descricao = input('');
 }
+
+type Fatia = { name: string; value: number; label: { show: boolean } };
 
 const ALUNO = {
   id: 1,
@@ -38,6 +41,8 @@ function resposta(contagem: object, extra: object = {}): PresencaHoje {
 }
 
 describe('Presença', () => {
+  let fixtureAtual: ComponentFixture<Presenca>;
+
   async function abrir(hoje: PresencaHoje): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -48,6 +53,7 @@ describe('Presença', () => {
     });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Presenca);
+    fixtureAtual = fixture;
     fixture.detectChanges();
     await fixture.whenStable();
     http.expectOne((r) => r.url === '/api/v1/presenca/hoje').flush(hoje);
@@ -84,6 +90,14 @@ describe('Presença', () => {
     );
     expect(tela.textContent).toContain('Aluno Fictício');
     expect(tela.textContent).not.toContain('Ver jornada');
+  });
+
+  it('o gráfico não escreve os zeros em volta: eles ficam só na legenda', async () => {
+    await abrir(resposta({ aguardando: 5, ausentes: 0, divergentes: 0 }));
+    const graficos = fixtureAtual.debugElement.queryAll(By.directive(GraficoFalso));
+    const opcoes = graficos[0].componentInstance.opcoes() as { series: { data: Fatia[] }[] };
+    const comRotulo = opcoes.series[0].data.filter((f) => f.label.show).map((f) => f.value);
+    expect(comRotulo).toEqual([30, 5, 5]);
   });
 
   it('com as leituras mantém divergentes e o atalho para a jornada', async () => {

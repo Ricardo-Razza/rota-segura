@@ -108,34 +108,30 @@ import { IndicadorAnalise } from './indicador';
         }
       </rs-chart-card>
 
-      <rs-chart-card
-        titulo="Por etapa"
-        [estado]="dados.estado()"
-        (tentarDeNovo)="dados.recarregar()"
-      >
-        @if (a) {
-          @if (!a.etapasConfiguradas) {
-            <p class="leitura">
-              As etapas ainda não foram configuradas no servidor; a frequência aparece por ano
-              escolar e turno.
-            </p>
+      @if (a?.etapasConfiguradas) {
+        <rs-chart-card
+          titulo="Por etapa"
+          [estado]="dados.estado()"
+          (tentarDeNovo)="dados.recarregar()"
+        >
+          @if (a) {
+            <div class="etapas">
+              @for (e of a.porEtapa; track e.chave) {
+                <div class="etapa">
+                  <span class="etapa__nome">{{ rotulo(e.rotulo) }}</span>
+                  <strong [class]="'etapa__valor tom-' + tomDaFaixa(e.faixa)">{{
+                    pct(e.frequencia)
+                  }}</strong>
+                  @if (delta(e.variacao); as v) {
+                    <span [class]="'etapa__var tom-' + v.tom">{{ v.texto }}</span>
+                  }
+                  <span class="etapa__base">{{ e.presentes }} de {{ e.esperados }} presenças</span>
+                </div>
+              }
+            </div>
           }
-          <div class="etapas">
-            @for (e of a.porEtapa; track e.chave) {
-              <div class="etapa">
-                <span class="etapa__nome">{{ rotulo(e.rotulo) }}</span>
-                <strong [class]="'etapa__valor tom-' + tomDaFaixa(e.faixa)">{{
-                  pct(e.frequencia)
-                }}</strong>
-                @if (delta(e.variacao); as v) {
-                  <span [class]="'etapa__var tom-' + v.tom">{{ v.texto }}</span>
-                }
-                <span class="etapa__base">{{ e.presentes }} de {{ e.esperados }} presenças</span>
-              </div>
-            }
-          </div>
-        }
-      </rs-chart-card>
+        </rs-chart-card>
+      }
 
       <rs-chart-card
         titulo="Por turno"
