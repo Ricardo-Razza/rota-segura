@@ -8,6 +8,7 @@ import br.com.rotasegura.alertas.domain.StatusAlerta;
 import br.com.rotasegura.alertas.domain.TipoAlerta;
 import br.com.rotasegura.auth.application.EscopoService;
 import br.com.rotasegura.auth.domain.Escopo;
+import br.com.rotasegura.jornada.application.JornadaProperties;
 import br.com.rotasegura.jornada.domain.Severidade;
 import br.com.rotasegura.shared.application.CentralDeEventos;
 import br.com.rotasegura.shared.application.Pagina;
@@ -17,7 +18,9 @@ import br.com.rotasegura.shared.erro.RecursoNaoEncontradoException;
 import br.com.rotasegura.shared.erro.RequisicaoInvalidaException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -37,18 +40,22 @@ public class AlertasService {
 
     public static final String EVENTO_CRIADO = "alerta.criado";
     public static final String EVENTO_ATUALIZADO = "alerta.atualizado";
+    static final String COMENTARIO_ANTIGOS = "Encerrado em lote: alerta de dia anterior, a condição já não ocorria.";
 
     private final AlertaRepository alertas;
     private final EscopoService escopo;
     private final CentralDeEventos eventos;
+    private final JornadaProperties jornada;
     private final Clock relogio;
     private final br.com.rotasegura.shared.application.MetricasOperacao metricas;
 
-    public AlertasService(AlertaRepository alertas, EscopoService escopo, CentralDeEventos eventos, Clock relogio,
+    public AlertasService(AlertaRepository alertas, EscopoService escopo, CentralDeEventos eventos,
+                          JornadaProperties jornada, Clock relogio,
                           br.com.rotasegura.shared.application.MetricasOperacao metricas) {
         this.alertas = alertas;
         this.escopo = escopo;
         this.eventos = eventos;
+        this.jornada = jornada;
         this.relogio = relogio;
         this.metricas = metricas;
     }
@@ -96,7 +103,42 @@ public class AlertasService {
                 .filter(a -> tipo == null || a.getTipo() == tipo)
                 .map(AlertaResposta::de)
                 .toList();
-        return new ListaDeAlertas(resumo(atual), Pagina.de(filtrados, pagina, tamanho));
+        return new ListaDeAlertas(resumo(atual), AlertasAntigos.de(antigos(atual)),
+                Pagina.de(filtrados, pagina, tamanho));
+    }
+
+    /**
+     * Encerra de uma vez os alertas antigos (ver {@link Alerta#antigo}). Nada é apagado: ficam em "Resolvidos", com
+     * quem encerrou e quando. Os em análise não entram, porque alguém está cuidando deles.
+     *
+     * @param quantidade total que a pessoa viu e confirmou; se mudou desde então, nada é encerrado
+     */
+    @Transactional
+    public AlertasEncerrados encerrarAntigos(int quantidade) {
+        Escopo atual = escopo.atual();
+        List<Alerta> antigos = antigos(atual);
+        if (antigos.size() != quantidade) {
+            throw new ConflitoException("A quantidade de alertas antigos mudou para " + antigos.size()
+                    + ". Confira e confirme de novo.");
+        }
+        Instant agora = relogio.instant();
+        antigos.forEach(a -> a.resolver(atual.usuarioId(), COMENTARIO_ANTIGOS, agora));
+        try {
+            alertas.saveAllAndFlush(antigos);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw new ConflitoException("Um dos alertas foi alterado por outra pessoa. Atualize e tente de novo.");
+        }
+        return new AlertasEncerrados(antigos.size());
+    }
+
+    /** Só para quem vê a rede inteira, que é quem pode encerrar em lote. */
+    private List<Alerta> antigos(Escopo atual) {
+        if (!atual.perfil().escopoGlobal()) {
+            return List.of();
+        }
+        LocalDate hoje = LocalDate.ofInstant(relogio.instant(), jornada.zona());
+        return alertas.findByStatusInOrderByUltimaOcorrenciaEmDesc(EnumSet.of(StatusAlerta.ABERTO)).stream()
+                .filter(a -> a.antigo(hoje)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -169,7 +211,28 @@ public class AlertasService {
         }
     }
 
-    public record ListaDeAlertas(ResumoAlertas resumo, Pagina<AlertaResposta> alertas) {
+    /** @param antigos os que podem ser encerrados em lote; zerado para quem não pode */
+    public record ListaDeAlertas(ResumoAlertas resumo, AlertasAntigos antigos, Pagina<AlertaResposta> alertas) {
+    }
+
+    /** Alertas abertos de dias anteriores cuja condição já não ocorre, para conferir antes de encerrar. */
+    public record AlertasAntigos(int total, Map<Severidade, Long> porSeveridade, Instant de, Instant ate) {
+
+        public AlertasAntigos {
+            porSeveridade = Map.copyOf(porSeveridade);
+        }
+
+        static AlertasAntigos de(List<Alerta> antigos) {
+            Map<Severidade, Long> porSeveridade = new EnumMap<>(Severidade.class);
+            antigos.forEach(a -> porSeveridade.merge(a.getSeveridade(), 1L, Long::sum));
+            List<Instant> datas = antigos.stream().map(Alerta::getPrimeiraOcorrenciaEm)
+                    .sorted(Comparator.naturalOrder()).toList();
+            return new AlertasAntigos(antigos.size(), porSeveridade, datas.isEmpty() ? null : datas.getFirst(),
+                    datas.isEmpty() ? null : datas.getLast());
+        }
+    }
+
+    public record AlertasEncerrados(int encerrados) {
     }
 
     public record AlertaResposta(long id, TipoAlerta tipo, Severidade severidade, StatusAlerta status,
