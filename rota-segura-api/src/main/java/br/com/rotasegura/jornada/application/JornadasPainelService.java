@@ -1,5 +1,7 @@
 package br.com.rotasegura.jornada.application;
 
+import br.com.rotasegura.alunos.application.AlunoResumo;
+import br.com.rotasegura.alunos.application.CatalogoAlunosService;
 import br.com.rotasegura.alunos.application.FiltroAlunos;
 import br.com.rotasegura.auth.application.EscopoService;
 import br.com.rotasegura.auth.domain.Escopo;
@@ -8,16 +10,24 @@ import br.com.rotasegura.jornada.application.VisaoDoDiaService.Linha;
 import br.com.rotasegura.jornada.application.VisaoDoDiaService.VisaoDoDia;
 import br.com.rotasegura.jornada.domain.EstadoJornada;
 import br.com.rotasegura.jornada.domain.JornadaDoDia;
+import br.com.rotasegura.jornada.domain.JornadaDoDia.LeiturasIgnoradas;
 import br.com.rotasegura.presenca.application.CalendarioLetivo;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore;
 import br.com.rotasegura.shared.application.Pagina;
 import br.com.rotasegura.shared.application.Periodo;
 import br.com.rotasegura.shared.erro.AcessoNegadoException;
+import br.com.rotasegura.shared.integration.core.dominio.DominiosDoCore;
+import br.com.rotasegura.shared.integration.core.dominio.SituacaoPresencaCore;
+import br.com.rotasegura.shared.integration.core.recurso.PresencaCoreDto;
+import br.com.rotasegura.shared.integration.fonte.FontesDeDadosProperties;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 
 /** Casos de uso da tela Jornada: o quadro do dia e o histórico de um aluno. */
@@ -32,14 +42,24 @@ public class JornadasPainelService {
     private final LeiturasDaApi leiturasDaApi;
     private final EscopoService escopo;
     private final CalendarioLetivo calendario;
+    private final FontesDeDadosProperties fontes;
+    private final IndicadoresDoCore indicadores;
+    private final DominiosDoCore dominios;
+    private final CatalogoAlunosService catalogo;
 
     public JornadasPainelService(JornadaService jornadas, VisaoDoDiaService visao, LeiturasDaApi leiturasDaApi,
-                                 EscopoService escopo, CalendarioLetivo calendario) {
+                                 EscopoService escopo, CalendarioLetivo calendario, FontesDeDadosProperties fontes,
+                                 IndicadoresDoCore indicadores, DominiosDoCore dominios,
+                                 CatalogoAlunosService catalogo) {
         this.jornadas = jornadas;
         this.visao = visao;
         this.leiturasDaApi = leiturasDaApi;
         this.escopo = escopo;
         this.calendario = calendario;
+        this.fontes = fontes;
+        this.indicadores = indicadores;
+        this.dominios = dominios;
+        this.catalogo = catalogo;
     }
 
     /** Quadro do dia: jornadas filtradas e paginadas, com o total por estado (antes da paginação). */
@@ -77,6 +97,9 @@ public class JornadasPainelService {
         Periodo periodo = Periodo.validar(inicio != null ? inicio : hoje, fim != null ? fim : hoje,
                 MAXIMO_DIAS_HISTORICO);
         exigirAlunoNoEscopo(alunoId);
+        if (!fontes.presencaDisponivel()) {
+            return doAlunoPeloCore(alunoId, periodo);
+        }
         return jornadas.doAlunoNoPeriodo(alunoId, periodo).stream()
                 .filter(j -> calendario.ehLetivo(j.data()) || !j.passos().isEmpty())
                 .toList();
@@ -91,10 +114,59 @@ public class JornadasPainelService {
         if (atual.perfil().escopoGlobal()) {
             return;
         }
+        if (!fontes.presencaDisponivel()) {
+            // Sem leituras da PoC, o vínculo do aluno é a escola da matrícula no cadastro.
+            Optional<AlunoResumo> aluno = doCadastro(alunoId, jornadas.hoje().getYear());
+            if (aluno.isEmpty() || atual.filtrar(List.of(aluno.get()), AlunoResumo::escolaId, AlunoResumo::veiculoId)
+                    .isEmpty()) {
+                throw new AcessoNegadoException("Aluno fora do seu escopo.");
+            }
+            return;
+        }
         Vinculo vinculo = leiturasDaApi.carregar().vinculosRecentes().getOrDefault(alunoId, Vinculo.NENHUM);
         if (atual.filtrar(List.of(vinculo), Vinculo::escolaId, Vinculo::veiculoId).isEmpty()) {
             throw new AcessoNegadoException("Aluno fora do seu escopo.");
         }
+    }
+
+    /**
+     * Dias do aluno a partir das linhas diárias do CORE ({@code GET /frequencia} da turma do aluno, filtrado pelo id):
+     * presente, atraso e saída antecipada viram {@code NA_ESCOLA} (a regra da taxa do CORE); ausente vira {@code AUSENTE}.
+     * Dia que o CORE ainda não fechou não vem na lista e fica sem registro, em vez de virar falta. Sem leituras, não há
+     * horários nem tempo de trajeto.
+     */
+    private List<JornadaDoDia> doAlunoPeloCore(long alunoId, Periodo periodo) {
+        LocalDate hoje = jornadas.hoje();
+        if (periodo.inicio().isAfter(hoje)) {
+            return List.of();
+        }
+        Optional<AlunoResumo> aluno = doCadastro(alunoId, periodo.fim().getYear());
+        Long escolaId = aluno.map(AlunoResumo::escolaId).orElse(null);
+        Long turmaId = aluno.map(AlunoResumo::turmaId).orElse(null);
+        if (escolaId == null && turmaId == null) {
+            return List.of();
+        }
+        LocalDate fim = periodo.fim().isAfter(hoje) ? hoje : periodo.fim();
+        Map<LocalDate, JornadaDoDia> porDia = new TreeMap<>();
+        for (PresencaCoreDto p : indicadores.doPeriodo(periodo.inicio(), fim, escolaId, turmaId).valor().itens()) {
+            if (p == null || p.aluno() == null || p.aluno().id() == null || p.aluno().id() != alunoId
+                    || p.dia() == null || p.dia().length() < 10) {
+                continue;
+            }
+            Optional<SituacaoPresencaCore> situacao = dominios.ler(SituacaoPresencaCore.class, p.situacao());
+            if (situacao.isEmpty()) {
+                continue;
+            }
+            LocalDate dia = LocalDate.parse(p.dia().substring(0, 10));
+            EstadoJornada estado = situacao.get().contaComoPresenca() ? EstadoJornada.NA_ESCOLA : EstadoJornada.AUSENTE;
+            porDia.put(dia, new JornadaDoDia(alunoId, dia, estado, null, null, null, p.escolaId(), null, List.of(),
+                    List.of(), LeiturasIgnoradas.NENHUMA));
+        }
+        return List.copyOf(porDia.values());
+    }
+
+    private Optional<AlunoResumo> doCadastro(long alunoId, int anoLetivo) {
+        return catalogo.doAno(jornadas.carregarBase(), anoLetivo).stream().filter(a -> a.id() == alunoId).findFirst();
     }
 
     /**
