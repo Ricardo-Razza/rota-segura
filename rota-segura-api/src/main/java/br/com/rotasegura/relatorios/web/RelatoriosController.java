@@ -100,18 +100,21 @@ public class RelatoriosController {
     /** Filtros da exportação: só datas e ids (nada pessoal na URL). */
     public record Filtros(@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
                           @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
-                          Integer anoLetivo, Long escolaId, String anoEscolar, Long turmaId, String turno) {
+                          Integer anoLetivo, Long escolaId, String anoEscolar, Long turmaId, String turno,
+                          Boolean abaixoDoMinimo) {
 
         Pedido paraPedido(TipoRelatorio tipo) {
-            return new Pedido(tipo, dataInicio, dataFim, new FiltroAlunos(anoLetivo, escolaId, anoEscolar, turmaId, turno));
+            return new Pedido(tipo, dataInicio, dataFim, new FiltroAlunos(anoLetivo, escolaId, anoEscolar, turmaId, turno),
+                    Boolean.TRUE.equals(abaixoDoMinimo));
         }
     }
 
     public record PedidoRequest(TipoRelatorio tipo, LocalDate dataInicio, LocalDate dataFim, Integer anoLetivo,
-                                Long escolaId, String anoEscolar, Long turmaId, String turno) {
+                                Long escolaId, String anoEscolar, Long turmaId, String turno, Boolean abaixoDoMinimo) {
 
         Pedido paraPedido() {
-            return new Pedido(tipo, dataInicio, dataFim, new FiltroAlunos(anoLetivo, escolaId, anoEscolar, turmaId, turno));
+            return new Pedido(tipo, dataInicio, dataFim, new FiltroAlunos(anoLetivo, escolaId, anoEscolar, turmaId, turno),
+                    Boolean.TRUE.equals(abaixoDoMinimo));
         }
     }
 

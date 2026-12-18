@@ -75,6 +75,7 @@ test('login, jornada, perfil do aluno, alerta resolvido e CSV exportado', async 
   await menu.getByRole('link', { name: 'Relatórios' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Relatórios' })).toBeVisible();
   await expect(page.getByText('Ana Exemplo')).toBeVisible();
+  await expect(page.getByLabel('Só abaixo de 75%')).not.toBeChecked();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar CSV' }).click();
   const arquivo = await download;

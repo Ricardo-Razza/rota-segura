@@ -60,6 +60,13 @@ public class IndicadoresDoCore {
                 + filtro("escola_id", escolaId) + filtro("turma_id", turmaId), PRESENCAS);
     }
 
+    /** Todas as linhas (aluno e dia) do período, para o relatório de frequência por aluno. */
+    public ResultadoCache<ColecaoPaginada<PresencaCoreDto>> doPeriodo(LocalDate inicio, LocalDate fim, Long escolaId,
+                                                                     Long turmaId) {
+        return core.todas(RecursoCore.FREQUENCIA, "/frequencia?inicio=" + inicio + "&fim=" + fim
+                + filtro("escola_id", escolaId) + filtro("turma_id", turmaId), PRESENCAS);
+    }
+
     private static String filtro(String nome, Long valor) {
         return valor == null ? "" : "&" + nome + "=" + valor;
     }
