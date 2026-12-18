@@ -56,6 +56,16 @@ export function baixar(blob: Blob, nome: string): void {
           </select>
         </label>
         <rs-date-range-picker [(periodo)]="periodo" />
+        @if (tipo() === 'FREQUENCIA') {
+          <label class="abaixo">
+            <input
+              type="checkbox"
+              [checked]="soAbaixo()"
+              (change)="soAbaixo.set($any($event.target).checked)"
+            />
+            Só abaixo de {{ minimo() }}%
+          </label>
+        }
         <button
           type="button"
           class="rs-botao rs-botao--primario"
@@ -163,6 +173,13 @@ export function baixar(blob: Blob, nome: string): void {
     </div>
   `,
   styles: `
+    .abaixo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--texto-suave);
+    }
     .rolagem {
       overflow-x: auto;
     }
@@ -201,11 +218,14 @@ export class Relatorios {
   protected readonly periodo = signal<Periodo>(periodoDoPreset('7dias'));
   protected readonly diaSemana = signal('MONDAY');
   protected readonly exportando = signal(false);
+  /** Só alunos abaixo da frequência mínima (vale para prévia, CSV e PDF do relatório de frequência). */
+  protected readonly soAbaixo = signal(false);
 
   private readonly parametros = computed(() => ({
     ...this.filtros.parametros(),
     dataInicio: this.periodo().inicio,
     dataFim: this.periodo().fim,
+    abaixoDoMinimo: this.tipo() === 'FREQUENCIA' && this.soAbaixo() ? 'true' : null,
   }));
 
   protected readonly previa = carga(
@@ -219,6 +239,8 @@ export class Relatorios {
     vazio: (l) => l.length === 0,
     desatualizado: () => false,
   });
+  /** O limite vem do servidor junto com a prévia; 75% até a primeira resposta. */
+  protected readonly minimo = computed(() => this.previa.dados()?.frequenciaMinima ?? 75);
   protected readonly rotuloTipo = computed(() => this.rotuloDe(this.tipo()).toLowerCase());
 
   protected exportar(formato: 'csv' | 'pdf'): void {

@@ -87,4 +87,25 @@ class IndicadoresDoCoreTest {
         assertThat(linhas.itens()).extracting(p -> p.aluno().id()).containsExactly(7L, 8L);
         assertThat(linhas.itens().get(0).toString()).as("sem nome em log").doesNotContain("Fictício");
     }
+
+    @Test
+    void linhasDoPeriodoTrazemDiaESituacaoComOsFiltros() {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/frequencia")).willReturn(okJson("""
+                {"data":[{"id":"5","aluno":{"id":"7","nome":"Aluno Fictício"},"escola_id":"3","turma_id":"31",
+                          "dia":"2026-12-14","situacao":"atraso","minutos_atraso":"12"}],
+                 "meta":{"page":1,"per_page":100,"total":1}}""")));
+
+        var linhas = indicadores.doPeriodo(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 14), 3L, 31L).valor();
+
+        CORE.verify(getRequestedFor(urlPathEqualTo("/api/v1/frequencia"))
+                .withQueryParam("inicio", equalTo("2026-12-01")).withQueryParam("fim", equalTo("2026-12-14"))
+                .withQueryParam("escola_id", equalTo("3")).withQueryParam("turma_id", equalTo("31"))
+                .withoutQueryParam("situacao"));
+        assertThat(linhas.itens()).singleElement().satisfies(p -> {
+            assertThat(p.aluno().id()).isEqualTo(7L);
+            assertThat(p.escolaId()).isEqualTo(3L);
+            assertThat(p.dia()).isEqualTo("2026-12-14");
+            assertThat(p.situacao()).isEqualTo("atraso");
+        });
+    }
 }

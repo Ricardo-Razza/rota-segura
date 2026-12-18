@@ -1,6 +1,7 @@
 package br.com.rotasegura.relatorios.application;
 
 import br.com.rotasegura.alunos.application.AlunoResumo;
+import br.com.rotasegura.alunos.application.CatalogoAlunosService;
 import br.com.rotasegura.alunos.application.FiltroAlunos;
 import br.com.rotasegura.auth.application.AuditoriaService;
 import br.com.rotasegura.auth.application.EscopoService;
@@ -14,11 +15,17 @@ import br.com.rotasegura.jornada.domain.EstadoJornada;
 import br.com.rotasegura.jornada.domain.JornadaDoDia;
 import br.com.rotasegura.jornada.domain.TipoDivergencia;
 import br.com.rotasegura.presenca.application.CalendarioLetivo;
+import br.com.rotasegura.presenca.integration.IndicadoresDoCore;
 import br.com.rotasegura.relatorios.domain.EscritorCsv;
 import br.com.rotasegura.relatorios.domain.Tabela;
 import br.com.rotasegura.relatorios.domain.TipoRelatorio;
 import br.com.rotasegura.shared.application.Periodo;
+import br.com.rotasegura.shared.integration.ColecaoPaginada;
 import br.com.rotasegura.shared.integration.Conversoes;
+import br.com.rotasegura.shared.integration.core.dominio.DominiosDoCore;
+import br.com.rotasegura.shared.integration.core.dominio.SituacaoPresencaCore;
+import br.com.rotasegura.shared.integration.core.recurso.PresencaCoreDto;
+import br.com.rotasegura.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.rotasegura.veiculos.integration.VeiculoDto;
 import br.com.rotasegura.veiculos.integration.FonteDeVeiculos;
 import java.io.ByteArrayOutputStream;
@@ -31,6 +38,7 @@ import java.text.Collator;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -39,11 +47,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
  * Relatórios de frequência e de veículos, com prévia e exportação (CSV e PDF). Toda exportação é auditada.
  * Período padrão: últimos 7 dias; máximo de 92 dias. Só dias letivos até hoje entram no cálculo.
+ * <p>
+ * Com {@code rota-segura.fonte.presenca: core}, a frequência por aluno é somada pelo painel a partir das linhas diárias
+ * do CORE ({@code GET /frequencia}), com a mesma regra da taxa do CORE, até o CORE entregar a frequência oficial por
+ * aluno. O título do relatório avisa isso.
  */
 @Service
 public class RelatoriosService {
@@ -58,20 +71,33 @@ public class RelatoriosService {
     private final FonteDeVeiculos veiculos;
     private final EscopoService escopo;
     private final AuditoriaService auditoria;
+    private final FontesDeDadosProperties fontes;
+    private final IndicadoresDoCore indicadores;
+    private final DominiosDoCore dominios;
+    private final CatalogoAlunosService catalogo;
+    private final int frequenciaMinima;
 
     public RelatoriosService(JornadaService jornadas, VisaoDoDiaService visao, CalendarioLetivo calendario,
-                             FonteDeVeiculos veiculos, EscopoService escopo, AuditoriaService auditoria) {
+                             FonteDeVeiculos veiculos, EscopoService escopo, AuditoriaService auditoria,
+                             FontesDeDadosProperties fontes, IndicadoresDoCore indicadores, DominiosDoCore dominios,
+                             CatalogoAlunosService catalogo,
+                             @Value("${rota-segura.relatorios.frequencia-minima:75}") int frequenciaMinima) {
         this.jornadas = jornadas;
         this.visao = visao;
         this.calendario = calendario;
         this.veiculos = veiculos;
         this.escopo = escopo;
         this.auditoria = auditoria;
+        this.fontes = fontes;
+        this.indicadores = indicadores;
+        this.dominios = dominios;
+        this.catalogo = catalogo;
+        this.frequenciaMinima = frequenciaMinima;
     }
 
     public Previa previa(Pedido pedido) {
         Tabela completa = gerar(pedido);
-        return new Previa(completa.primeiras(LINHAS_PREVIA), completa.linhas().size());
+        return new Previa(completa.primeiras(LINHAS_PREVIA), completa.linhas().size(), frequenciaMinima);
     }
 
     /** Gera a tabela inteira (no fio da requisição, onde o escopo do usuário está disponível). */
@@ -81,6 +107,9 @@ public class RelatoriosService {
         }
         Escopo atual = escopo.atual();
         Periodo periodo = periodo(pedido);
+        if (pedido.tipo() == TipoRelatorio.FREQUENCIA && !fontes.presencaDisponivel()) {
+            return frequenciaDoCore(pedido, periodo, atual);
+        }
         Base base = jornadas.carregarBase();
         LocalDate hoje = jornadas.hoje();
         List<LocalDate> dias = calendario.letivosEntre(periodo.inicio(), periodo.fim().isAfter(hoje) ? hoje : periodo.fim());
@@ -89,7 +118,8 @@ public class RelatoriosService {
             porDia.put(dia, visao.montar(dia, pedido.filtro(), atual, base).linhas());
         }
         String rotulo = BR.format(periodo.inicio()) + " a " + BR.format(periodo.fim());
-        return pedido.tipo() == TipoRelatorio.VEICULOS ? veiculos(porDia, rotulo, atual) : frequencia(porDia, rotulo);
+        return pedido.tipo() == TipoRelatorio.VEICULOS ? veiculos(porDia, rotulo, atual)
+                : frequencia(porDia, rotulo, pedido.abaixoDoMinimo() ? frequenciaMinima : null);
     }
 
     /** Exporta e audita. O nome do arquivo leva só tipo e datas. */
@@ -128,7 +158,7 @@ public class RelatoriosService {
         return Periodo.validar(inicio, fim, MAXIMO_DIAS);
     }
 
-    private static Tabela frequencia(Map<LocalDate, List<Linha>> porDia, String periodo) {
+    private static Tabela frequencia(Map<LocalDate, List<Linha>> porDia, String periodo, Integer minimo) {
         Map<Long, AlunoResumo> alunos = new HashMap<>();
         Map<Long, long[]> contagem = new HashMap<>();
         porDia.values().forEach(linhas -> linhas.stream().filter(Linha::esperado).forEach(l -> {
@@ -146,14 +176,111 @@ public class RelatoriosService {
         List<List<String>> linhas = new ArrayList<>();
         for (AlunoResumo a : ordenados) {
             long[] c = contagem.get(a.id());
+            if (!abaixoDe(minimo, c[1], c[0])) {
+                continue;
+            }
             linhas.add(List.of(String.valueOf(a.id()), texto(a.nome()), texto(a.turma()), texto(a.anoEscolar()),
                     texto(a.escolaNome()), String.valueOf(c[0]), String.valueOf(c[1]), String.valueOf(c[0] - c[1]),
                     percentual(c[1], c[0])));
         }
-        return new Tabela("Frequência por aluno", periodo,
+        return new Tabela("Frequência por aluno" + sufixoMinimo(minimo), periodo,
                 List.of("ID", "Aluno", "Turma", "Ano escolar", "Escola", "Dias letivos", "Presenças", "Faltas",
                         "Frequência (%)"),
                 linhas);
+    }
+
+    /**
+     * Frequência por aluno somada das linhas diárias do CORE. Quem é restrito a escolas pede só as suas (uma chamada por
+     * escola) e, por segurança, linhas de outras escolas são descartadas. Valor de situação desconhecido é ignorado
+     * (vira pendência de configuração em {@link DominiosDoCore}).
+     */
+    private Tabela frequenciaDoCore(Pedido pedido, Periodo periodo, Escopo atual) {
+        LocalDate hoje = jornadas.hoje();
+        LocalDate fim = periodo.fim().isAfter(hoje) ? hoje : periodo.fim();
+        FiltroAlunos filtro = pedido.filtro();
+        Set<Long> escolas = filtro.escolaId() != null || atual.perfil().escopoGlobal()
+                ? Collections.singleton(filtro.escolaId()) : atual.escolas();
+        Map<Long, AlunoResumo> cadastro = new HashMap<>();
+        catalogo.doAno(jornadas.carregarBase(), filtro.anoLetivoOu(periodo.fim().getYear()))
+                .forEach(a -> cadastro.put(a.id(), a));
+        boolean filtraCadastro = filtro.anoEscolar() != null && !filtro.anoEscolar().isBlank()
+                || filtro.turno() != null && !filtro.turno().isBlank();
+
+        Map<Long, String> nomes = new HashMap<>();
+        Map<Long, long[]> contagem = new HashMap<>();
+        boolean incompleto = false;
+        for (Long escolaId : periodo.inicio().isAfter(hoje) ? Set.<Long>of() : escolas) {
+            ColecaoPaginada<PresencaCoreDto> linhas =
+                    indicadores.doPeriodo(periodo.inicio(), fim, escolaId, filtro.turmaId()).valor();
+            incompleto |= linhas.truncada();
+            for (PresencaCoreDto p : linhas.itens()) {
+                if (p == null || p.aluno() == null || p.aluno().id() == null || !atual.podeVerEscola(p.escolaId())) {
+                    continue;
+                }
+                AlunoResumo aluno = cadastro.get(p.aluno().id());
+                if (filtraCadastro && (aluno == null || !filtro.aceita(aluno))) {
+                    continue;
+                }
+                var situacao = dominios.ler(SituacaoPresencaCore.class, p.situacao());
+                if (situacao.isEmpty()) {
+                    continue;
+                }
+                nomes.putIfAbsent(p.aluno().id(), p.aluno().nome());
+                long[] c = contagem.computeIfAbsent(p.aluno().id(), id -> new long[3]);
+                c[0]++;
+                if (situacao.get().contaComoPresenca()) {
+                    c[1]++;
+                }
+                if (situacao.get() == SituacaoPresencaCore.ATRASO) {
+                    c[2]++;
+                }
+            }
+        }
+
+        Integer minimo = pedido.abaixoDoMinimo() ? frequenciaMinima : null;
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
+        List<Long> ids = contagem.keySet().stream()
+                .sorted(Comparator.comparing((Long id) -> nomeDe(id, cadastro, nomes), collator)
+                        .thenComparing(Comparator.naturalOrder()))
+                .toList();
+        List<List<String>> linhas = new ArrayList<>();
+        for (Long id : ids) {
+            long[] c = contagem.get(id);
+            if (!abaixoDe(minimo, c[1], c[0])) {
+                continue;
+            }
+            AlunoResumo a = cadastro.get(id);
+            linhas.add(List.of(String.valueOf(id), nomeDe(id, cadastro, nomes), a == null ? "" : texto(a.turma()),
+                    a == null ? "" : texto(a.anoEscolar()), a == null ? "" : texto(a.escolaNome()),
+                    String.valueOf(c[0]), String.valueOf(c[1]), String.valueOf(c[0] - c[1]), String.valueOf(c[2]),
+                    percentual(c[1], c[0])));
+        }
+        String rotulo = BR.format(periodo.inicio()) + " a " + BR.format(periodo.fim());
+        String titulo = "Frequência por aluno" + sufixoMinimo(minimo)
+                + " · calculada pelo painel com as presenças do CORE"
+                + (incompleto ? " · incompleto: reduza o período ou escolha uma escola" : "");
+        return new Tabela(titulo, rotulo,
+                List.of("ID", "Aluno", "Turma", "Ano escolar", "Escola", "Dias letivos", "Presenças", "Faltas",
+                        "Atrasos", "Frequência (%)"),
+                linhas);
+    }
+
+    private static String nomeDe(Long id, Map<Long, AlunoResumo> cadastro, Map<Long, String> nomes) {
+        AlunoResumo a = cadastro.get(id);
+        String nome = a != null && a.nome() != null ? a.nome() : nomes.get(id);
+        return nome == null ? "" : nome;
+    }
+
+    /** Sem mínimo, todo aluno entra; com mínimo, só quem ficou abaixo dele (sem dias letivos, não entra). */
+    static boolean abaixoDe(Integer minimo, long presencas, long dias) {
+        if (minimo == null) {
+            return true;
+        }
+        return dias > 0 && presencas * 100L < minimo * dias;
+    }
+
+    private static String sufixoMinimo(Integer minimo) {
+        return minimo == null ? "" : " · abaixo de " + minimo + "%";
     }
 
     private Tabela veiculos(Map<LocalDate, List<Linha>> porDia, String periodo, Escopo atual) {
@@ -219,15 +346,22 @@ public class RelatoriosService {
         }
     }
 
-    public record Pedido(TipoRelatorio tipo, LocalDate dataInicio, LocalDate dataFim, FiltroAlunos filtro) {
+    /** @param abaixoDoMinimo só alunos abaixo da frequência mínima ({@code rota-segura.relatorios.frequencia-minima}) */
+    public record Pedido(TipoRelatorio tipo, LocalDate dataInicio, LocalDate dataFim, FiltroAlunos filtro,
+                         boolean abaixoDoMinimo) {
 
         public Pedido {
             tipo = tipo == null ? TipoRelatorio.FREQUENCIA : tipo;
             filtro = filtro == null ? FiltroAlunos.NENHUM : filtro;
         }
+
+        public Pedido(TipoRelatorio tipo, LocalDate dataInicio, LocalDate dataFim, FiltroAlunos filtro) {
+            this(tipo, dataInicio, dataFim, filtro, false);
+        }
     }
 
-    public record Previa(Tabela tabela, int totalLinhas) {
+    /** @param frequenciaMinima o limite usado pela opção "só abaixo do mínimo", para a tela mostrar */
+    public record Previa(Tabela tabela, int totalLinhas, int frequenciaMinima) {
     }
 
     public record Exportacao(String nomeArquivo, Formato formato, Tabela tabela) {

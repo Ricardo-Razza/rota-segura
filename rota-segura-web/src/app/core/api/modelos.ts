@@ -434,6 +434,8 @@ export interface Tabela {
 export interface PreviaRelatorio {
   tabela: Tabela;
   totalLinhas: number;
+  /** Limite da opção "só abaixo do mínimo" (%), configurado no servidor. */
+  frequenciaMinima?: number;
 }
 
 export interface Agendamento {

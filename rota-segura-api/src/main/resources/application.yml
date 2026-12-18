@@ -88,6 +88,9 @@ rota-segura:
     janela-revalidacao: 30m
     # Respostas já montadas das telas ao vivo (resumo, frota, presença), por usuário e filtro. 0s desliga.
     respostas-ttl: ${ROTA_CACHE_RESPOSTAS_TTL:5s}
+  relatorios:
+    # Opção "só abaixo do mínimo" do relatório de frequência por aluno (%).
+    frequencia-minima: ${ROTA_FREQUENCIA_MINIMA:75}
   jornada:
     zona: ${ROTA_ZONA:America/Sao_Paulo}
     # Embarcado há mais que isso sem passar no leitor da escola → EMBARCOU_SEM_CHEGADA (crítico).

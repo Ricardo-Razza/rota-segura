@@ -84,7 +84,9 @@ class PresencaDoCoreTest {
     void comODiaFechadoListaOsAusentesDoEscopoEDoFiltro() {
         dia(new EscolaDia(ref(3), 40, 38, 35, 0, new Consolidado(37, 1, 2)));
         when(indicadores.ausentes(HOJE, null, null)).thenReturn(cache(new ColecaoPaginada<>(List.of(
-                new PresencaCoreDto(ref(1), 3L), new PresencaCoreDto(ref(2), 3L), new PresencaCoreDto(ref(9), 4L)),
+                new PresencaCoreDto(ref(1), 3L, "2026-12-15", "ausente"),
+                new PresencaCoreDto(ref(2), 3L, "2026-12-15", "ausente"),
+                new PresencaCoreDto(ref(9), 4L, "2026-12-15", "ausente")),
                 1, false)));
 
         var todos = service.hoje(FiltroAlunos.NENHUM, null, null);

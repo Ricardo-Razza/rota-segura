@@ -40,4 +40,43 @@ describe('Relatórios', () => {
     expect(csv.disabled).toBe(false);
     http.verify();
   });
+
+  it('"Só abaixo do mínimo" usa o limite do servidor e vai na prévia e na exportação', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Relatorios);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const tabela = {
+      titulo: 'Frequência por aluno',
+      periodo: 'x',
+      colunas: ['ID'],
+      linhas: [['1']],
+    };
+
+    const primeira = http.expectOne('/api/v1/relatorios/previa');
+    expect(primeira.request.body.abaixoDoMinimo).toBeNull();
+    primeira.flush({ tabela, totalLinhas: 1, frequenciaMinima: 80 });
+    http.expectOne('/api/v1/relatorios/agendados').flush([]);
+    fixture.detectChanges();
+
+    const raiz = fixture.nativeElement as HTMLElement;
+    const opcao = raiz.querySelector<HTMLInputElement>('label.abaixo input')!;
+    expect(raiz.querySelector('label.abaixo')?.textContent).toContain('Só abaixo de 80%');
+    opcao.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const filtrada = http.expectOne('/api/v1/relatorios/previa');
+    expect(filtrada.request.body.abaixoDoMinimo).toBe('true');
+    filtrada.flush({ tabela, totalLinhas: 1, frequenciaMinima: 80 });
+    fixture.detectChanges();
+
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent?.includes('CSV'))!.click();
+    const csv = http.expectOne((r) => r.url === '/api/v1/relatorios/frequencia.csv');
+    expect(csv.request.params.get('abaixoDoMinimo')).toBe('true');
+    http.verify();
+  });
 });

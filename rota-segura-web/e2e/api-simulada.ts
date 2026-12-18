@@ -776,6 +776,7 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
           ],
         },
         totalLinhas: 2,
+        frequenciaMinima: 75,
       });
     }
     if (caminho === '/relatorios/frequencia.csv') {
