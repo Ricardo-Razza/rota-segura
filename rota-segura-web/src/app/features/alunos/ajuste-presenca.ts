@@ -62,7 +62,7 @@ interface LinhaDaFrequencia {
       }
       @if (p.ajustada) {
         <div class="ajuste">
-          <strong>Ajustado à mão</strong>
+          <strong>Ajustado manualmente</strong>
           @if (linha.dados(); as l) {
             <span class="rs-nota">
               {{ l.ajustado_por?.nome || 'Autor não informado' }} · {{ dataHora(l.ajustado_em) }}

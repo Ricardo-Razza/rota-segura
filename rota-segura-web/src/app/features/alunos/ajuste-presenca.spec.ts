@@ -161,7 +161,7 @@ describe('ajuste manual da presença', () => {
         },
       });
     await fixture.whenStable();
-    expect(el().textContent).toContain('Ajustado à mão');
+    expect(el().textContent).toContain('Ajustado manualmente');
     expect(el().textContent).toContain('Gestora Fictícia');
     expect(el().textContent).toContain('Leitor estava desligado');
 

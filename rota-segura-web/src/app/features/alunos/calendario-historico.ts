@@ -447,7 +447,7 @@ export class CalendarioHistorico {
         : p?.situacao === 'saida_antecipada'
           ? 'Saída antecipada'
           : '';
-      return [detalhe, p?.ajustada ? 'Ajustado à mão' : ''];
+      return [detalhe, p?.ajustada ? 'Ajustado manualmente' : ''];
     }
     if (j.estado === 'AUSENTE') {
       return ['Nenhuma leitura', ''];
