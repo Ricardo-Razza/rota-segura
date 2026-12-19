@@ -86,7 +86,7 @@ test('ajusta uma falta para atraso com observação e desfaz', async ({ page }) 
 
   await expect(gaveta).toBeHidden();
   await expect(calendario.locator('.celula--estado')).toHaveAccessibleName(
-    /: Na escola, Atraso de 15 min, Ajustado à mão$/,
+    /: Na escola, Atraso de 15 min, Ajustado manualmente$/,
   );
   await expect(calendario.getByText('Gestora Fictícia')).toBeVisible();
   await expect(calendario.getByText('Chegou com o responsável')).toBeVisible();
