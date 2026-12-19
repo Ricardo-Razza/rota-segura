@@ -72,6 +72,37 @@ describe('Perfil do aluno', () => {
     expect(inicios).toContain('2026-07-11');
   });
 
+  it('usa o mínimo da lei conforme o ano escolar e escreve o nível por extenso', async () => {
+    const risco = async (anoEscolar: string) => {
+      const { el, pedidos, fixture } = await abrir({
+        ...PERFIL,
+        aluno: { ...PERFIL.aluno, anoEscolar },
+      });
+      // 7 presenças em 10 dias, sem faltas seguidas: 70% de frequência.
+      const dias = Array.from({ length: 10 }, (_, i) => ({
+        alunoId: 101,
+        data: `2026-11-${String(i + 10)}`,
+        estado: [1, 4, 7].includes(i) ? 'AUSENTE' : 'NA_ESCOLA',
+        tempoTrajetoMin: null,
+        divergencias: [],
+      }));
+      pedidos.forEach((p, i) => p.flush(i === 0 ? dias : []));
+      await fixture.whenStable();
+      const card = [...el.querySelectorAll('rs-kpi-card')].find((c) =>
+        c.textContent!.includes('Risco'),
+      )!;
+      const texto = card.textContent!.replace(/\s+/g, ' ');
+      fixture.destroy();
+      return texto;
+    };
+    const fundamental = await risco('3º ano');
+    expect(fundamental).toContain('Alto');
+    expect(fundamental).toContain('frequência recente de 70% (mínimo: 75%)');
+    const pre = await risco('Pré II');
+    expect(pre).toContain('Médio');
+    expect(pre).toContain('frequência recente de 70% (atenção abaixo de 88%)');
+  });
+
   it('mostra a foto pelo link temporário', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:foto-ficticia');
     URL.revokeObjectURL = vi.fn();
