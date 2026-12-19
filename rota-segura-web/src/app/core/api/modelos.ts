@@ -53,6 +53,15 @@ export interface Passo {
   leituraId: number | null;
 }
 
+export interface PresencaFechada {
+  /** Linha da frequência, usada para ajustar à mão. */
+  id: number | null;
+  situacao: 'presente' | 'atraso' | 'ausente' | 'saida_antecipada';
+  minutosAtraso: number | null;
+  primeiraLeitura: string | null;
+  ajustada: boolean;
+}
+
 export interface JornadaDoDia {
   alunoId: number;
   data: string;
@@ -67,6 +76,8 @@ export interface JornadaDoDia {
   leiturasIgnoradas: { duplicadas: number; foraDeOrdem: number };
   /** Dia que veio só com a presença ou a falta já fechada, sem horários de leitura. */
   semHorarios?: boolean;
+  /** O dia como foi fechado; ausente quando a jornada foi montada pelas leituras. */
+  presenca?: PresencaFechada | null;
 }
 
 /** Uma linha do quadro do dia: o aluno, a jornada e se era esperado na escola. */

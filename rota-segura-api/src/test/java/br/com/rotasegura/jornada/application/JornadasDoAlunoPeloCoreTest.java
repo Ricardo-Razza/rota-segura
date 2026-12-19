@@ -82,6 +82,16 @@ class JornadasDoAlunoPeloCoreTest {
     }
 
     @Test
+    void diaLevaALinhaDoCoreParaOAjuste() {
+        when(indicadores.doPeriodo(HOJE, HOJE, 3L, 30L)).thenReturn(linhas(new PresencaCoreDto("55",
+                new RefCoreDto(1L, "Fictício"), 3L, "2026-12-15", "atraso", "12", "2026-12-15T07:42:00-03:00",
+                "2026-12-15T09:00:00-03:00")));
+
+        assertThat(service.doAluno(1, HOJE, HOJE)).singleElement().extracting(JornadaDoDia::presenca)
+                .isEqualTo(new JornadaDoDia.PresencaFechada(55L, "atraso", 12L, "2026-12-15T07:42:00-03:00", true));
+    }
+
+    @Test
     void alunoSemEscolaNemTurmaNoCadastroNaoVarreARede() {
         assertThat(service.doAluno(2, HOJE.minusDays(2), HOJE)).isEmpty();
         verifyNoInteractions(indicadores);
@@ -127,7 +137,7 @@ class JornadasDoAlunoPeloCoreTest {
     }
 
     private static PresencaCoreDto p(long aluno, String dia, String situacao) {
-        return new PresencaCoreDto(new RefCoreDto(aluno, "Fictício " + aluno), 3L, dia, situacao);
+        return new PresencaCoreDto("1", new RefCoreDto(aluno, "Fictício " + aluno), 3L, dia, situacao, null, null, null);
     }
 
     private static AlunoResumo aluno(long id, Long turmaId, Long escolaId) {

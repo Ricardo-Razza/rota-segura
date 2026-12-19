@@ -45,6 +45,13 @@ export class CoreApi {
     return this.http.post<{ data: T }>(`${API}/core/${recurso}`, corpo).pipe(map((r) => r?.data));
   }
 
+  /** Desfaz o ajuste manual de uma presença. Devolve o aviso do CORE quando o dia não pôde ser recalculado. */
+  desfazerAjuste(presencaId: number): Observable<string | null> {
+    return this.http
+      .post<{ aviso?: string | null }>(`${API}/core/frequencia/${presencaId}/desfazer`, {})
+      .pipe(map((r) => r?.aviso ?? null));
+  }
+
   /**
    * Foto de cadastro pelo link assinado que o CORE devolve em `foto_url`. Vai pelo repasse (a CSP não deixa
    * a imagem vir de outro domínio) e volta como Blob, mostrado por um `blob:` local.

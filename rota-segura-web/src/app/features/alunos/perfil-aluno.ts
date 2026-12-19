@@ -126,7 +126,7 @@ const DIAS_LETIVOS = 90;
         </p>
       }
 
-      <rs-calendario-historico [alunoId]="alunoId()" />
+      <rs-calendario-historico [alunoId]="alunoId()" (ajustada)="aoAjustar($event)" />
 
       <rs-chart-card
         class="baixo"
@@ -279,6 +279,14 @@ export class PerfilAluno {
     },
     { vazio: (d) => d.length === 0, desatualizado: () => false },
   );
+
+  /** Presença ajustada no calendário: os indicadores do topo (e a etiqueta de hoje) mudam junto. */
+  protected aoAjustar(data: string): void {
+    this.historico.recarregar(true);
+    if (data === this.hoje) {
+      this.perfil.recarregar(true);
+    }
+  }
 
   protected readonly dias = computed<JornadaDoDia[]>(() => this.historico.dados() ?? []);
   protected readonly risco = computed(() =>
