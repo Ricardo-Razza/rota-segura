@@ -49,10 +49,28 @@ function frequencia(dias: JornadaDoDia[]): number | null {
 }
 
 /**
- * Indicador de risco a partir do histórico (cronológico): faltas seguidas mais recentes e queda
- * de frequência das últimas 20 aulas contra as 20 anteriores. Hoje (ainda em curso) não conta.
+ * Frequência mínima da LDB, em %: 75 no fundamental e médio (art. 24, VI) e 60 na pré-escola (art. 31, IV).
+ * O cadastro não informa a etapa: a pré-escola é reconhecida pelo nome do ano escolar; na dúvida, vale 75.
  */
-export function avaliarRisco(historico: JornadaDoDia[], hoje: string): Risco {
+export function frequenciaMinima(anoEscolar: string | null | undefined): number {
+  const ano = (anoEscolar ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  return /\bpre\b|pre-?escola|infantil|jardim/.test(ano) ? 60 : 75;
+}
+
+/** Parte das faltas permitidas que, passada, leva a escola a avisar o Conselho Tutelar (LDB, art. 12, VIII). */
+const PARTE_DAS_FALTAS_PARA_AVISO = 0.3;
+
+const pct = (n: number) => `${n.toLocaleString('pt-BR')}%`;
+
+/**
+ * Alerta antecipado a partir do histórico (cronológico), não o cálculo oficial do ano. Vale o sinal mais grave:
+ * frequência das últimas 20 aulas contra os limites da LDB, faltas seguidas mais recentes e queda contra as 20
+ * aulas anteriores. Hoje (ainda em curso) não conta.
+ */
+export function avaliarRisco(historico: JornadaDoDia[], hoje: string, minimo = 75): Risco {
   const encerrados = historico.filter((d) => d.data < hoje);
   let faltasSeguidas = 0;
   for (let i = encerrados.length - 1; i >= 0 && encerrados[i].estado !== 'NA_ESCOLA'; i--) {
@@ -61,24 +79,22 @@ export function avaliarRisco(historico: JornadaDoDia[], hoje: string): Risco {
   const recente = frequencia(encerrados.slice(-20));
   const anterior = frequencia(encerrados.slice(-40, -20));
   const motivos: string[] = [];
-  let pontos = 0;
-  if (faltasSeguidas >= 5) {
-    pontos += 2;
-    motivos.push(`${faltasSeguidas} faltas seguidas`);
-  } else if (faltasSeguidas >= 3) {
-    pontos += 1;
+  let alto = faltasSeguidas >= 5;
+  if (faltasSeguidas >= 3) {
     motivos.push(`${faltasSeguidas} faltas seguidas`);
   }
   if (recente !== null && anterior !== null && anterior - recente >= 15) {
-    pontos += 1;
-    motivos.push(`frequência caiu de ${anterior}% para ${recente}%`);
+    motivos.push(`frequência caiu de ${pct(anterior)} para ${pct(recente)}`);
   }
-  if (recente !== null && recente < 75) {
-    pontos += 1;
-    motivos.push(`frequência recente de ${recente}%`);
+  const atencao = 100 - (100 - minimo) * PARTE_DAS_FALTAS_PARA_AVISO;
+  if (recente !== null && recente < minimo) {
+    alto = true;
+    motivos.push(`frequência recente de ${pct(recente)} (mínimo: ${pct(minimo)})`);
+  } else if (recente !== null && recente < atencao) {
+    motivos.push(`frequência recente de ${pct(recente)} (atenção abaixo de ${pct(atencao)})`);
   }
   return {
-    nivel: pontos >= 2 ? 'alto' : pontos === 1 ? 'medio' : 'baixo',
+    nivel: alto ? 'alto' : motivos.length ? 'medio' : 'baixo',
     faltasSeguidas,
     frequenciaRecente: recente,
     frequenciaAnterior: anterior,

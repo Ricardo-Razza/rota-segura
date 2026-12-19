@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { JornadaDoDia } from '../../core/api/modelos';
 import { EstadoJornada } from '../../shared/ui/tom';
 import { Alunos } from './alunos';
-import { avaliarRisco, janelasDeHistorico, ultimosDias } from './alunos.logica';
+import { avaliarRisco, frequenciaMinima, janelasDeHistorico, ultimosDias } from './alunos.logica';
 
 describe('Alunos (tela)', () => {
   it('pede a primeira página como 1 (o backend recusa 0 com 400)', async () => {
@@ -80,6 +80,41 @@ describe('perfil do aluno', () => {
     expect(risco.frequenciaAnterior).toBe(100);
     expect(risco.frequenciaRecente).toBe(50);
     expect(risco.motivos.join(' ')).toContain('caiu de 100% para 50%');
+  });
+
+  // Presenças primeiro, depois faltas alternadas com presença, para não formar faltas seguidas.
+  const comFaltas = (faltas: number) =>
+    seq(20, (i) => (i % 2 === 1 && i < faltas * 2 ? 'AUSENTE' : 'NA_ESCOLA'));
+  const nivel = (faltas: number, minimo: number) =>
+    avaliarRisco(comFaltas(faltas), '2026-12-31', minimo).nivel;
+
+  it('segue os limites da LDB no fundamental: 75% de mínimo e aviso com 7,5% de faltas', () => {
+    expect(nivel(1, 75)).toBe('baixo'); // 95%
+    expect(nivel(2, 75)).toBe('medio'); // 90%
+    expect(nivel(5, 75)).toBe('medio'); // 75%: no mínimo, ainda não abaixo
+    expect(nivel(6, 75)).toBe('alto'); // 70%
+    expect(avaliarRisco(comFaltas(6), '2026-12-31', 75).motivos).toEqual([
+      'frequência recente de 70% (mínimo: 75%)',
+    ]);
+    expect(avaliarRisco(comFaltas(2), '2026-12-31', 75).motivos).toEqual([
+      'frequência recente de 90% (atenção abaixo de 92,5%)',
+    ]);
+  });
+
+  it('segue os limites da LDB na pré-escola: 60% de mínimo e aviso com 12% de faltas', () => {
+    expect(nivel(2, 60)).toBe('baixo'); // 90%
+    expect(nivel(3, 60)).toBe('medio'); // 85%
+    expect(nivel(8, 60)).toBe('medio'); // 60%
+    expect(nivel(9, 60)).toBe('alto'); // 55%
+  });
+
+  it('reconhece a pré-escola pelo ano escolar; na dúvida usa o mínimo do fundamental', () => {
+    for (const ano of ['Pré I', 'PRÉ-ESCOLA 2', 'Pre 1', 'Infantil 5', 'Jardim II']) {
+      expect(frequenciaMinima(ano), ano).toBe(60);
+    }
+    for (const ano of ['1º ANO', '9º ano', '3ª série EM', 'Preparatório', '', null, undefined]) {
+      expect(frequenciaMinima(ano), String(ano)).toBe(75);
+    }
   });
 
   it('frequência estável e sem faltas = risco baixo', () => {

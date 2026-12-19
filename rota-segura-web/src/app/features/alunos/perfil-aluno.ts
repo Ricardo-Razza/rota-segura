@@ -21,7 +21,7 @@ import { Icone } from '../../shared/ui/icone';
 import { KpiCard } from '../../shared/ui/kpi-card';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { JORNADA } from '../../shared/ui/tom';
-import { avaliarRisco, janelasDeHistorico, ultimosDias } from './alunos.logica';
+import { avaliarRisco, frequenciaMinima, janelasDeHistorico, ultimosDias } from './alunos.logica';
 import { CalendarioHistorico } from './calendario-historico';
 
 /** 90 dias letivos cabem em ~140 dias corridos (fins de semana e feriados). */
@@ -112,9 +112,9 @@ const DIAS_LETIVOS = 90;
           class="compacto"
           rotulo="Risco"
           [tom]="tomRisco()"
-          [valor]="risco()?.nivel ?? null"
+          [valor]="nivelRisco()"
           [detalhe]="risco()?.motivos?.join(' · ') ?? ''"
-          [carregando]="historico.carregando()"
+          [carregando]="historico.carregando() || perfil.carregando()"
         />
       </div>
       @if (historico.estado() === 'erro') {
@@ -290,8 +290,18 @@ export class PerfilAluno {
 
   protected readonly dias = computed<JornadaDoDia[]>(() => this.historico.dados() ?? []);
   protected readonly risco = computed(() =>
-    this.dias().length ? avaliarRisco(this.dias(), this.hoje) : null,
+    this.dias().length
+      ? avaliarRisco(
+          this.dias(),
+          this.hoje,
+          frequenciaMinima(this.perfil.dados()?.aluno?.anoEscolar),
+        )
+      : null,
   );
+  protected readonly nivelRisco = computed(() => {
+    const n = this.risco()?.nivel;
+    return n ? { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }[n] : null;
+  });
   protected readonly tomRisco = computed(() => {
     const n = this.risco()?.nivel;
     return n === 'alto'
