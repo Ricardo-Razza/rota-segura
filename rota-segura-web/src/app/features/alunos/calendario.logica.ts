@@ -58,21 +58,28 @@ export type Situacao = EstadoJornada | 'SEM_REGISTRO' | 'SEM_AULA' | 'FUTURO' | 
 
 export interface Historico {
   porData: Map<string, JornadaDoDia>;
-  /** Data da primeira leitura do aluno no período; antes dela não há o que afirmar. */
+  /** Data do primeiro registro do aluno no período; antes dela não há o que afirmar. */
   primeiraLeitura: string | null;
+  /** Os dias vêm já fechados, sem leituras: um dia útil que não veio pode só não ter sido fechado. */
+  soPresenca: boolean;
 }
 
-export function temLeitura(j: JornadaDoDia): boolean {
-  return j.passos.length > 0 || j.embarqueEm !== null || j.chegadaEm !== null;
+/** Dia com registro do aluno: uma leitura, ou a presença/falta já fechada. */
+export function temRegistro(j: JornadaDoDia): boolean {
+  return !!j.semHorarios || j.passos.length > 0 || j.embarqueEm !== null || j.chegadaEm !== null;
 }
 
 export function montarHistorico(jornadas: JornadaDoDia[]): Historico {
   const porData = new Map(jornadas.map((j) => [j.data, j]));
-  const comLeitura = jornadas
-    .filter(temLeitura)
+  const comRegistro = jornadas
+    .filter(temRegistro)
     .map((j) => j.data)
     .sort();
-  return { porData, primeiraLeitura: comLeitura[0] ?? null };
+  return {
+    porData,
+    primeiraLeitura: comRegistro[0] ?? null,
+    soPresenca: jornadas.some((j) => j.semHorarios),
+  };
 }
 
 export interface Celula {
@@ -108,8 +115,10 @@ export function celulasDoMes(
       situacao = antes && data !== hoje ? 'SEM_REGISTRO' : jornada.estado;
     } else if (fimDeSemana) {
       situacao = 'FIM_DE_SEMANA';
+    } else if (data > hoje) {
+      situacao = 'FUTURO';
     } else {
-      situacao = data > hoje ? 'FUTURO' : 'SEM_AULA';
+      situacao = historico.soPresenca ? 'SEM_REGISTRO' : 'SEM_AULA';
     }
     return { data, dia, fimDeSemana, hoje: data === hoje, situacao, jornada };
   });
@@ -170,7 +179,7 @@ export function mesInicial(historico: Historico, ano: number, hoje: string): num
     return Number(hoje.slice(5, 7)) - 1;
   }
   const ultima = [...historico.porData.values()]
-    .filter(temLeitura)
+    .filter(temRegistro)
     .map((j) => j.data)
     .sort()
     .at(-1);

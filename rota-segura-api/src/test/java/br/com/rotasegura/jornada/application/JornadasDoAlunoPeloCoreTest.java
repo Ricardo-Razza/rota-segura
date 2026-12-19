@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -75,8 +76,9 @@ class JornadasDoAlunoPeloCoreTest {
         assertThat(dias).allSatisfy(d -> {
             assertThat(d.alunoId()).isEqualTo(1);
             assertThat(d.tempoTrajetoMin()).isNull();
+            assertThat(d.semHorarios()).isTrue();
         });
-        verify(jornadas, never()).doAlunoNoPeriodo(anyInt(), any());
+        verify(jornadas, never()).doAlunoNoPeriodo(anyLong(), any());
     }
 
     @Test
@@ -89,6 +91,16 @@ class JornadasDoAlunoPeloCoreTest {
     void periodoNoFuturoNaoConsultaOCore() {
         assertThat(service.doAluno(1, HOJE.plusDays(1), HOJE.plusDays(2))).isEmpty();
         verifyNoInteractions(indicadores);
+    }
+
+    @Test
+    void hojeSoTemSituacaoDepoisQueOCoreFechaODia() {
+        when(indicadores.doPeriodo(HOJE, HOJE, 3L, 30L)).thenReturn(linhas(p(7, "2026-12-15", "presente")))
+                .thenReturn(linhas(p(1, "2026-12-15", "presente")));
+
+        assertThat(service.deHoje(1)).as("sem a linha do aluno não se afirma falta").isEmpty();
+        assertThat(service.deHoje(1)).get().extracting(JornadaDoDia::estado).isEqualTo(EstadoJornada.NA_ESCOLA);
+        verify(jornadas, never()).doAluno(anyLong(), any());
     }
 
     @Test

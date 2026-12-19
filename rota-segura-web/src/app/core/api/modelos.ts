@@ -65,6 +65,8 @@ export interface JornadaDoDia {
   divergencias: Divergencia[];
   passos: Passo[];
   leiturasIgnoradas: { duplicadas: number; foraDeOrdem: number };
+  /** Dia que veio só com a presença ou a falta já fechada, sem horários de leitura. */
+  semHorarios?: boolean;
 }
 
 /** Uma linha do quadro do dia: o aluno, a jornada e se era esperado na escola. */

@@ -51,7 +51,7 @@ public class PerfilAlunoService {
         LocalDate hoje = jornadas.hoje();
         Vinculo vinculo = leiturasDaApi.carregar().vinculosRecentes().getOrDefault(alunoId, Vinculo.NENHUM);
         AlunoResumo resumo = catalogo.resumir(alunoId, cadastro.valor(), hoje.getYear(), vinculo);
-        JornadaDoDia jornadaHoje = jornadas.doAluno(alunoId, hoje);
+        JornadaDoDia jornadaHoje = painel.deHoje(alunoId).orElse(null);
 
         List<ResponsavelDoAluno> doAluno;
         SituacaoResponsaveis situacao;
@@ -91,6 +91,7 @@ public class PerfilAlunoService {
     }
 
     /**
+     * @param jornadaHoje nula quando ainda não se sabe a situação de hoje
      * @param fotoUrl link temporário da foto ({@code foto_url} do CORE, que só manda a quem pode ver); nulo sem foto
      *                ou na PoC
      */

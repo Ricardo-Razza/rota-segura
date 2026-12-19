@@ -106,6 +106,16 @@ public class JornadasPainelService {
     }
 
     /**
+     * A jornada de hoje para a ficha (quem chama já validou o escopo). Com a presença no CORE, vazia até ele fechar o
+     * dia do aluno: sem leituras, o motor diria que todos estão ausentes.
+     */
+    public Optional<JornadaDoDia> deHoje(long alunoId) {
+        LocalDate hoje = jornadas.hoje();
+        return fontes.presencaDisponivel() ? Optional.of(jornadas.doAluno(alunoId, hoje))
+                : doAlunoPeloCore(alunoId, new Periodo(hoje, hoje)).stream().findFirst();
+    }
+
+    /**
      * DIRETOR e MONITOR só veem alunos que passaram por leitor da sua escola ou do seu veículo.
      * Aluno sem nenhuma leitura não tem vínculo conhecido e fica fora do escopo restrito.
      */
@@ -160,7 +170,7 @@ public class JornadasPainelService {
             LocalDate dia = LocalDate.parse(p.dia().substring(0, 10));
             EstadoJornada estado = situacao.get().contaComoPresenca() ? EstadoJornada.NA_ESCOLA : EstadoJornada.AUSENTE;
             porDia.put(dia, new JornadaDoDia(alunoId, dia, estado, null, null, null, p.escolaId(), null, List.of(),
-                    List.of(), LeiturasIgnoradas.NENHUMA));
+                    List.of(), LeiturasIgnoradas.NENHUMA, true));
         }
         return List.copyOf(porDia.values());
     }
