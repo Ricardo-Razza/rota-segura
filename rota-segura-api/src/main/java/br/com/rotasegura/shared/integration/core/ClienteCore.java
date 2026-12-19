@@ -69,7 +69,20 @@ public class ClienteCore {
     public <T> ResultadoCache<T> porId(RecursoCore recurso, String caminho, long id,
                                        ParameterizedTypeReference<Envelope<T>> tipo) {
         TokenCore token = tokens.tokenAtual();
-        return chamada.comCache(recurso, chave(token, caminho + "/" + id), () -> chamada.protegida(recurso, () -> {
+        return chamada.comCache(recurso, chave(token, caminho + "/" + id), buscaPorId(recurso, token, caminho, id, tipo));
+    }
+
+    /** Como {@link #porId}, mas sempre lido na hora: para registro com link temporário, que venceria no cache. */
+    public <T> ResultadoCache<T> porIdNaHora(RecursoCore recurso, String caminho, long id,
+                                             ParameterizedTypeReference<Envelope<T>> tipo) {
+        TokenCore token = tokens.tokenAtual();
+        return chamada.semEsperarOCache(recurso, chave(token, caminho + "/" + id),
+                buscaPorId(recurso, token, caminho, id, tipo));
+    }
+
+    private <T> Supplier<T> buscaPorId(RecursoCore recurso, TokenCore token, String caminho, long id,
+                                       ParameterizedTypeReference<Envelope<T>> tipo) {
+        return () -> chamada.protegida(recurso, () -> {
             Envelope<T> corpo = traduzindoErros(recurso, token.servico(), () -> restClient.get()
                     .uri(caminho + "/{id}", id)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.valor())
@@ -78,7 +91,7 @@ public class ClienteCore {
                 throw new RecursoNaoEncontradoException(recurso.nome(), id);
             }
             return corpo.data();
-        }));
+        });
     }
 
     /** Rota pública do CORE (sem token), ex.: {@code /situacao}. Cache único para todos. */

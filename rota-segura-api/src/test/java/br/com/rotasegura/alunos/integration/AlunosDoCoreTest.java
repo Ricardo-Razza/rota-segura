@@ -1,5 +1,6 @@
 package br.com.rotasegura.alunos.integration;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -89,6 +90,28 @@ class AlunosDoCoreTest {
         // Matrícula sem turma (o CORE manda [] sem a relação) é ignorada.
         assertThat(aluno.matriculas()).singleElement()
                 .satisfies(m -> assertThat(m.escolaTurmaTurnoDescricao()).isEqualTo("Vespertino"));
+    }
+
+    @Test
+    void cadaAberturaDaFichaTrazOLinkDaFotoNovo() {
+        // O link da foto vence em minutos: guardado no cache, a foto passaria a dar 403.
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/alunos/104")).willReturn(okJson(comFoto("antigo"))));
+        assertThat(alunos.buscarPorId(104).valor().imagem()).endsWith("antigo");
+
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/alunos/104")).willReturn(okJson(comFoto("novo"))));
+        assertThat(alunos.buscarPorId(104).valor().imagem()).endsWith("novo");
+
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/alunos/104")).willReturn(aResponse().withStatus(503)));
+        var semCore = alunos.buscarPorId(104);
+        assertThat(semCore.desatualizado()).isTrue();
+        assertThat(semCore.valor().nome()).isEqualTo("Aluno Fictício Quatro");
+        assertThat(semCore.valor().imagem()).as("link guardado pode ter vencido").isNull();
+    }
+
+    private static String comFoto(String assinatura) {
+        return """
+                {"data":{"id":104,"nome":"Aluno Fictício Quatro","situacao":"ativo","matriculas":[],"leitores":[],
+                 "foto_url":"https://core.invalid/api/v1/alunos/104/foto?signature=%s"}}""".formatted(assinatura);
     }
 
     @Test

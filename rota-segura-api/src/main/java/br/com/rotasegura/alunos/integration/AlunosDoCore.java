@@ -48,15 +48,17 @@ public class AlunosDoCore implements FonteDeAlunos {
     public ResultadoCache<ColecaoPaginada<AlunoDto>> listarTodos() {
         ResultadoCache<ColecaoPaginada<AlunoCoreDto>> r = core.todas(RecursoCore.ALUNOS, CAMINHO, PAGINA);
         ColecaoPaginada<AlunoCoreDto> c = r.valor();
-        List<AlunoDto> alunos = c.itens().stream().filter(Objects::nonNull).map(this::paraPainel).toList();
+        List<AlunoDto> alunos = c.itens().stream().filter(Objects::nonNull).map(a -> paraPainel(a, a.fotoUrl())).toList();
         return new ResultadoCache<>(new ColecaoPaginada<>(alunos, c.paginasLidas(), c.truncada()), r.obtidoEm(),
                 r.desatualizado());
     }
 
+    /** Sempre lido na hora: o link da foto vence em minutos. Com o CORE fora, vai o último cadastro, sem a foto. */
     @Override
     public ResultadoCache<AlunoDto> buscarPorId(long id) {
-        ResultadoCache<AlunoCoreDto> r = core.porId(RecursoCore.ALUNOS, CAMINHO, id, UM);
-        return new ResultadoCache<>(paraPainel(r.valor()), r.obtidoEm(), r.desatualizado());
+        ResultadoCache<AlunoCoreDto> r = core.porIdNaHora(RecursoCore.ALUNOS, CAMINHO, id, UM);
+        return new ResultadoCache<>(paraPainel(r.valor(), r.desatualizado() ? null : r.valor().fotoUrl()), r.obtidoEm(),
+                r.desatualizado());
     }
 
     /** O CORE é a fonte oficial do cadastro: não há o que sincronizar. */
@@ -65,10 +67,10 @@ public class AlunosDoCore implements FonteDeAlunos {
         throw new RequisicaoInvalidaException("Os alunos já ficam sempre atualizados: não é preciso sincronizar.", "sincronizacao_indisponivel");
     }
 
-    AlunoDto paraPainel(AlunoCoreDto a) {
+    private AlunoDto paraPainel(AlunoCoreDto a, String foto) {
         List<MatriculaCoreDto> matriculas = a.matriculas() != null ? a.matriculas()
                 : a.matriculaVigente() != null ? List.of(a.matriculaVigente()) : List.of();
-        return new AlunoDto(texto(a.id()), a.nome(), a.cpf(), a.dataNascimento(), null, null, a.fotoUrl(),
+        return new AlunoDto(texto(a.id()), a.nome(), a.cpf(), a.dataNascimento(), null, null, foto,
                 biometria(a), matriculas.stream().filter(m -> m != null && m.turma() != null)
                 .map(this::matricula).toList(),
                 a.responsaveis() == null ? null : a.responsaveis().stream()

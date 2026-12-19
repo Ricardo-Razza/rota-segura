@@ -121,6 +121,14 @@ public class ChamadaResiliente {
         return buscarUmaVez(recurso, chave, chamada);
     }
 
+    /**
+     * Busca sempre na hora, para dado que vence antes do cache (ex.: link temporário). O resultado também vai para o
+     * cache. Se a API estiver fora, devolve o último valor bom como desatualizado, como {@link #comCache}.
+     */
+    public <T> ResultadoCache<T> semEsperarOCache(RecursoProtegido recurso, String chave, Supplier<T> chamada) {
+        return buscarUmaVez(recurso, chave, chamada);
+    }
+
     private <T> void revalidarEmSegundoPlano(RecursoProtegido recurso, String chave, Supplier<T> chamada) {
         if (emAndamento.containsKey(recurso.nome() + ':' + chave)) {
             return;
