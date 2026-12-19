@@ -16,6 +16,7 @@ import java.util.Objects;
  * @param leiturasIgnoradas leituras descartadas como duplicadas ou fora de ordem
  * @param semHorarios       dia que veio só com a presença ou a falta já fechada, sem leituras: a ausência de horário
  *                          não quer dizer que faltou leitura
+ * @param presenca          a presença fechada do dia; nula quando a jornada foi montada pelas leituras
  */
 public record JornadaDoDia(
         long alunoId,
@@ -29,14 +30,15 @@ public record JornadaDoDia(
         List<Divergencia> divergencias,
         List<Passo> passos,
         LeiturasIgnoradas leiturasIgnoradas,
-        boolean semHorarios) {
+        boolean semHorarios,
+        PresencaFechada presenca) {
 
     /** Jornada montada a partir das leituras. */
     public JornadaDoDia(long alunoId, LocalDate data, EstadoJornada estado, LocalDateTime embarqueEm, Long veiculoId,
                         LocalDateTime chegadaEm, Long escolaId, Long tempoTrajetoMin, List<Divergencia> divergencias,
                         List<Passo> passos, LeiturasIgnoradas leiturasIgnoradas) {
         this(alunoId, data, estado, embarqueEm, veiculoId, chegadaEm, escolaId, tempoTrajetoMin, divergencias, passos,
-                leiturasIgnoradas, false);
+                leiturasIgnoradas, false, null);
     }
 
     public JornadaDoDia {
@@ -49,6 +51,18 @@ public record JornadaDoDia(
 
     public boolean temDivergencia(TipoDivergencia tipo) {
         return divergencias.stream().anyMatch(d -> d.tipo() == tipo);
+    }
+
+    /**
+     * O dia como o CORE fechou.
+     *
+     * @param id              a linha da frequência, usada para ajustar à mão
+     * @param situacao        presente, atraso, ausente ou saida_antecipada
+     * @param primeiraLeitura como vem da fonte; nula sem leitura
+     * @param ajustada        alguém ajustou à mão
+     */
+    public record PresencaFechada(Long id, String situacao, Long minutosAtraso, String primeiraLeitura,
+                                  boolean ajustada) {
     }
 
     /** Contagem de leituras descartadas pelo motor. */

@@ -11,11 +11,13 @@ import br.com.rotasegura.jornada.application.VisaoDoDiaService.VisaoDoDia;
 import br.com.rotasegura.jornada.domain.EstadoJornada;
 import br.com.rotasegura.jornada.domain.JornadaDoDia;
 import br.com.rotasegura.jornada.domain.JornadaDoDia.LeiturasIgnoradas;
+import br.com.rotasegura.jornada.domain.JornadaDoDia.PresencaFechada;
 import br.com.rotasegura.presenca.application.CalendarioLetivo;
 import br.com.rotasegura.presenca.integration.IndicadoresDoCore;
 import br.com.rotasegura.shared.application.Pagina;
 import br.com.rotasegura.shared.application.Periodo;
 import br.com.rotasegura.shared.erro.AcessoNegadoException;
+import br.com.rotasegura.shared.integration.Conversoes;
 import br.com.rotasegura.shared.integration.core.dominio.DominiosDoCore;
 import br.com.rotasegura.shared.integration.core.dominio.SituacaoPresencaCore;
 import br.com.rotasegura.shared.integration.core.recurso.PresencaCoreDto;
@@ -170,7 +172,10 @@ public class JornadasPainelService {
             LocalDate dia = LocalDate.parse(p.dia().substring(0, 10));
             EstadoJornada estado = situacao.get().contaComoPresenca() ? EstadoJornada.NA_ESCOLA : EstadoJornada.AUSENTE;
             porDia.put(dia, new JornadaDoDia(alunoId, dia, estado, null, null, null, p.escolaId(), null, List.of(),
-                    List.of(), LeiturasIgnoradas.NENHUMA, true));
+                    List.of(), LeiturasIgnoradas.NENHUMA, true,
+                    new PresencaFechada(Conversoes.paraLong(p.id()), situacao.get().valorNoCore(),
+                            Conversoes.paraLong(p.minutosAtraso()), p.primeiraLeitura(),
+                            p.ajustadoEm() != null)));
         }
         return List.copyOf(porDia.values());
     }

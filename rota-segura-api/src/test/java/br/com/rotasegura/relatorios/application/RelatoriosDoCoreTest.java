@@ -176,7 +176,7 @@ class RelatoriosDoCoreTest {
     }
 
     private static PresencaCoreDto p(long aluno, long escola, String situacao) {
-        return new PresencaCoreDto(new RefCoreDto(aluno, "Fictício " + aluno), escola, "2026-12-15", situacao);
+        return new PresencaCoreDto("1", new RefCoreDto(aluno, "Fictício " + aluno), escola, "2026-12-15", situacao, null, null, null);
     }
 
     private static AlunoResumo aluno(long id, String nome, String serie, Long escolaId) {

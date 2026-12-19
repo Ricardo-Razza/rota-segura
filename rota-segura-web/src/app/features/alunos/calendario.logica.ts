@@ -1,5 +1,5 @@
 import { JornadaDoDia } from '../../core/api/modelos';
-import { isoLocal } from '../../shared/formato';
+import { hora, isoLocal } from '../../shared/formato';
 import { EstadoJornada } from '../../shared/ui/tom';
 import { janelasDeHistorico } from './alunos.logica';
 
@@ -80,6 +80,15 @@ export function montarHistorico(jornadas: JornadaDoDia[]): Historico {
     primeiraLeitura: comRegistro[0] ?? null,
     soPresenca: jornadas.some((j) => j.semHorarios),
   };
+}
+
+/** Hora da primeira leitura, que pode vir só como hora ou como data e hora; nulo se não der para ler. */
+export function horaDaLeitura(valor: string | null | undefined): string | null {
+  if (!valor) {
+    return null;
+  }
+  const texto = /^\d{2}:\d{2}/.test(valor) ? valor.slice(0, 5) : hora(valor);
+  return texto === '—' ? null : texto;
 }
 
 export interface Celula {

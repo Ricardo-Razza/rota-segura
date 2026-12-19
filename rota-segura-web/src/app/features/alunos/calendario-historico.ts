@@ -5,6 +5,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
 } from '@angular/core';
 import { forkJoin, map } from 'rxjs';
@@ -32,6 +33,7 @@ import {
   montarHistorico,
   resumir,
 } from './calendario.logica';
+import { AjustePresenca } from './ajuste-presenca';
 import { CampoAno } from './campo-ano';
 
 const ICONE_DO_ESTADO: Record<EstadoJornada, NomeIcone> = {
@@ -52,7 +54,7 @@ function ehEstado(s: Situacao): s is EstadoJornada {
  */
 @Component({
   selector: 'rs-calendario-historico',
-  imports: [CampoAno, ChartCard, Icone, MapaJornada, StatusBadge],
+  imports: [AjustePresenca, CampoAno, ChartCard, Icone, MapaJornada, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <rs-chart-card
@@ -153,7 +155,7 @@ function ehEstado(s: Situacao): s is EstadoJornada {
                     [class.celula--hoje]="c.hoje"
                     [attr.aria-current]="c.hoje ? 'date' : null"
                     [attr.aria-pressed]="c.data === dia()"
-                    [attr.aria-label]="dataCurta(c.data) + ': ' + jornada[estado].rotulo"
+                    [attr.aria-label]="nomeDoDia(c.data, c.jornada!)"
                     (click)="abrirDia(c.data)"
                   >
                     <span class="topo">
@@ -197,7 +199,9 @@ function ehEstado(s: Situacao): s is EstadoJornada {
                 @for (d of j.divergencias; track d.tipo) {
                   <p class="rs-aviso">{{ textoDivergencia[d.tipo] }}</p>
                 }
-                @if (j.semHorarios) {
+                @if (j.presenca) {
+                  <rs-ajuste-presenca [dia]="j" (mudou)="aoAjustar($event)" />
+                } @else if (j.semHorarios) {
                   <p class="rs-nota">
                     Horários de embarque e chegada não disponíveis para este dia.
                   </p>
@@ -292,6 +296,8 @@ export class CalendarioHistorico {
   private readonly api = inject(PainelApi);
 
   readonly alunoId = input.required<number>();
+  /** A presença de um dia (aaaa-mm-dd) foi ajustada ou voltou ao cálculo automático. */
+  readonly ajustada = output<string>();
 
   protected readonly jornada = JORNADA;
   protected readonly icone = ICONE_DO_ESTADO;
@@ -407,6 +413,13 @@ export class CalendarioHistorico {
     this.mapaDe.set(null);
   }
 
+  protected aoAjustar(data: string): void {
+    // Mantém o dia aberto: sem a escolha, a recarga voltaria para o mais recente.
+    this.diaEscolhido.set(data);
+    this.consulta.recarregar(true);
+    this.ajustada.emit(data);
+  }
+
   protected alternarMapa(data: string): void {
     this.mapaDe.update((atual) => (atual === data ? null : data));
   }
@@ -416,10 +429,25 @@ export class CalendarioHistorico {
     return c && ehEstado(c.situacao) ? c.situacao : null;
   }
 
+  /** Nome da célula para leitor de tela: o `aria-label` esconde o texto de dentro, então leva o atraso e o ajuste. */
+  protected nomeDoDia(data: string, j: JornadaDoDia): string {
+    const extra = j.semHorarios ? this.linhas(j).filter(Boolean) : [];
+    return [`${dataCurta(data)}: ${JORNADA[j.estado].rotulo}`, ...extra].join(', ');
+  }
+
   /** As duas linhas de baixo da célula: horários e trajeto, ou o que faltou. */
   protected linhas(j: JornadaDoDia): [string, string] {
     if (j.semHorarios) {
-      return ['', ''];
+      const p = j.presenca;
+      const atraso = p?.situacao === 'atraso';
+      const detalhe = atraso
+        ? p.minutosAtraso
+          ? `Atraso de ${p.minutosAtraso} min`
+          : 'Atraso'
+        : p?.situacao === 'saida_antecipada'
+          ? 'Saída antecipada'
+          : '';
+      return [detalhe, p?.ajustada ? 'Ajustado à mão' : ''];
     }
     if (j.estado === 'AUSENTE') {
       return ['Nenhuma leitura', ''];
