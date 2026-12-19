@@ -8,6 +8,7 @@ import br.com.rotasegura.jornada.application.JornadaService.Base;
 import br.com.rotasegura.jornada.domain.EstadoJornada;
 import br.com.rotasegura.jornada.domain.JornadaDoDia;
 import br.com.rotasegura.shared.application.Pagina;
+import br.com.rotasegura.shared.integration.fonte.FontesDeDadosProperties;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -30,13 +31,15 @@ public class AlunosService {
     private final CatalogoAlunosService catalogo;
     private final EscopoService escopo;
     private final DashboardProperties etapas;
+    private final FontesDeDadosProperties fontes;
 
     public AlunosService(JornadaService jornadas, CatalogoAlunosService catalogo, EscopoService escopo,
-                         DashboardProperties etapas) {
+                         DashboardProperties etapas, FontesDeDadosProperties fontes) {
         this.jornadas = jornadas;
         this.catalogo = catalogo;
         this.escopo = escopo;
         this.etapas = etapas;
+        this.fontes = fontes;
     }
 
     public ListaDeAlunos listar(FiltroAlunos filtro, String termo, Integer pagina, Integer tamanho) {
@@ -56,7 +59,8 @@ public class AlunosService {
         List<AlunoResumo> noEscopo = atual.filtrar(alunos, AlunoResumo::escolaId, AlunoResumo::veiculoId);
 
         Map<Long, EstadoJornada> estadoHoje = new HashMap<>();
-        if (anoLetivo == hoje.getYear()) {
+        // Sem as leituras, o motor daria todos como ausentes: melhor não mostrar a situação de hoje.
+        if (fontes.presencaDisponivel() && anoLetivo == hoje.getYear()) {
             for (JornadaDoDia jornada : jornadas.doDia(hoje, null, base).jornadas()) {
                 estadoHoje.put(jornada.alunoId(), jornada.estado());
             }
@@ -114,7 +118,7 @@ public class AlunosService {
         return semAcento.toLowerCase(Locale.ROOT);
     }
 
-    /** @param estadoHoje nulo quando a lista é de outro ano letivo */
+    /** @param estadoHoje nulo quando a lista é de outro ano letivo ou a presença vem do CORE */
     public record AlunoComSituacao(AlunoResumo aluno, EstadoJornada estadoHoje) {
     }
 

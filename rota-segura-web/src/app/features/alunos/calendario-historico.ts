@@ -95,7 +95,7 @@ function ehEstado(s: Situacao): s is EstadoJornada {
       @if (historico().primeiraLeitura === null) {
         <div class="sem-registro" role="status">
           <strong>Nenhum registro em {{ ano() }}</strong>
-          <p class="rs-nota">Não há leituras deste aluno nesse ano.</p>
+          <p class="rs-nota">Não há presença registrada deste aluno nesse ano.</p>
           @if (ano() !== anoAtual) {
             <button type="button" class="rs-botao" (click)="abrirAno(anoAtual)">
               Voltar para {{ anoAtual }}
@@ -197,28 +197,34 @@ function ehEstado(s: Situacao): s is EstadoJornada {
                 @for (d of j.divergencias; track d.tipo) {
                   <p class="rs-aviso">{{ textoDivergencia[d.tipo] }}</p>
                 }
-                <ol class="passos">
-                  <li [class.faltou]="!j.embarqueEm">
-                    <span class="quando">{{ hora(j.embarqueEm) }}</span>
-                    <strong>Embarque</strong>
-                    <span class="rs-nota">{{
-                      leitor(j, 'EMBARQUE', 'Nenhuma leitura no ônibus')
-                    }}</span>
-                  </li>
-                  <li [class.faltou]="!j.chegadaEm">
-                    <span class="quando">{{ hora(j.chegadaEm) }}</span>
-                    <strong>Chegada na escola</strong>
-                    <span class="rs-nota">{{
-                      leitor(j, 'CHEGADA', 'Nenhuma leitura na escola')
-                    }}</span>
-                  </li>
-                </ol>
-                <dl>
-                  <dt>Tempo de trajeto</dt>
-                  <dd>{{ minutos(j.tempoTrajetoMin) }}</dd>
-                  <dt>Veículo</dt>
-                  <dd>{{ j.veiculoId ? '#' + j.veiculoId : '—' }}</dd>
-                </dl>
+                @if (j.semHorarios) {
+                  <p class="rs-nota">
+                    Horários de embarque e chegada não disponíveis para este dia.
+                  </p>
+                } @else {
+                  <ol class="passos">
+                    <li [class.faltou]="!j.embarqueEm">
+                      <span class="quando">{{ hora(j.embarqueEm) }}</span>
+                      <strong>Embarque</strong>
+                      <span class="rs-nota">{{
+                        leitor(j, 'EMBARQUE', 'Nenhuma leitura no ônibus')
+                      }}</span>
+                    </li>
+                    <li [class.faltou]="!j.chegadaEm">
+                      <span class="quando">{{ hora(j.chegadaEm) }}</span>
+                      <strong>Chegada na escola</strong>
+                      <span class="rs-nota">{{
+                        leitor(j, 'CHEGADA', 'Nenhuma leitura na escola')
+                      }}</span>
+                    </li>
+                  </ol>
+                  <dl>
+                    <dt>Tempo de trajeto</dt>
+                    <dd>{{ minutos(j.tempoTrajetoMin) }}</dd>
+                    <dt>Veículo</dt>
+                    <dd>{{ j.veiculoId ? '#' + j.veiculoId : '—' }}</dd>
+                  </dl>
+                }
                 @if (j.passos.length) {
                   <button
                     type="button"
@@ -412,6 +418,9 @@ export class CalendarioHistorico {
 
   /** As duas linhas de baixo da célula: horários e trajeto, ou o que faltou. */
   protected linhas(j: JornadaDoDia): [string, string] {
+    if (j.semHorarios) {
+      return ['', ''];
+    }
     if (j.estado === 'AUSENTE') {
       return ['Nenhuma leitura', ''];
     }

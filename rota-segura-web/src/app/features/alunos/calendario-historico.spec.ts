@@ -236,4 +236,29 @@ describe('calendário do histórico', () => {
     await responder(DIAS);
     expect(botao('09/03: Divergente')).toBeTruthy();
   });
+
+  it('dias só com a presença aparecem sem horários, desde a primeira falta', async () => {
+    const fechado = (data: string, estado: EstadoJornada) =>
+      dia(data, estado, {
+        embarqueEm: null,
+        chegadaEm: null,
+        tempoTrajetoMin: null,
+        semHorarios: true,
+      });
+    await responder([
+      fechado('2026-03-04', 'AUSENTE'),
+      fechado('2026-03-05', 'NA_ESCOLA'),
+      fechado('2026-03-09', 'AUSENTE'),
+    ]);
+
+    expect(el().querySelector('.sem-registro')).toBeNull();
+    expect(botao('04/03: Ausente')).toBeTruthy();
+    expect(botao('05/03: Na escola').textContent).not.toContain('→');
+    expect(texto('.detalhe-dia')).toContain('9 de março');
+    expect(texto('.detalhe-dia')).toContain('Horários de embarque e chegada não disponíveis');
+    expect(texto('.detalhe-dia')).not.toContain('Nenhuma leitura');
+    // Dia útil que não veio: pode não ter sido fechado ainda, então não se afirma que não houve aula.
+    expect(texto('.grade')).toContain('Sem registro');
+    expect(texto('.grade')).not.toContain('Sem aula');
+  });
 });
