@@ -165,6 +165,29 @@ export function distancia(metros: number | null | undefined): string {
     : `${(metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`;
 }
 
+/** "45 s", "18 min" ou "1 h 05 min". */
+export function duracao(segundos: number | null | undefined): string {
+  if (segundos === null || segundos === undefined) {
+    return '—';
+  }
+  if (segundos < 60) {
+    return `${Math.round(segundos)} s`;
+  }
+  const min = Math.round(segundos / 60);
+  return min < 60
+    ? `${min} min`
+    : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+}
+
+export function velocidade(kmh: number | null | undefined): string {
+  return kmh === null || kmh === undefined ? '—' : `${Math.round(kmh)} km/h`;
+}
+
+/** Soma só se todos os valores vieram: um total parcial pareceria o total do dia. */
+export function somaOuNulo(valores: (number | null)[]): number | null {
+  return valores.some((v) => v === null) ? null : valores.reduce<number>((s, v) => s + v!, 0);
+}
+
 export interface TextoPrevisao {
   /** "Chega às 07:23". */
   chegada: string;

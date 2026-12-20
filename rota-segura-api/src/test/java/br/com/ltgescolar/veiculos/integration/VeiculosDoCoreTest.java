@@ -1,5 +1,6 @@
 package br.com.ltgescolar.veiculos.integration;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.serverError;
@@ -10,6 +11,8 @@ import static org.assertj.core.api.Assertions.within;
 
 import br.com.ltgescolar.shared.integration.core.CoreFalso;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -81,6 +84,30 @@ class VeiculosDoCoreTest {
                 {"data":{"veiculo":{"id":7},"situacao":"sem_rastreador","rastreador":null,"posicao":null}}""")));
 
         assertThat(veiculos.dados(7).localizacao()).isNull();
+    }
+
+    @Test
+    void viagensDoPeriodoSemLocalESemVelocidadeMaximaImpossivel() {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/veiculos/7/viagens"))
+                .withQueryParam("inicio", equalTo("2026-03-09T00:00:00-03:00"))
+                .withQueryParam("fim", equalTo("2026-03-10T00:00:00-03:00"))
+                .willReturn(okJson("""
+                {"data":[
+                  {"inicio":"2026-03-09T06:50:00-03:00","fim":"2026-03-09T07:08:00-03:00","duracao_segundos":1080,
+                   "distancia_metros":7400,"velocidade_media_kmh":24.6,"velocidade_maxima_kmh":0,
+                   "partida":{"latitude":-10.02,"longitude":-50.0,"endereco":"Rua Fictícia, Cidade Fictícia"},
+                   "chegada":{"latitude":-10.0,"longitude":-50.0,"endereco":null},"motorista":null},
+                  {"inicio":"2026-03-09T12:00:00-03:00","fim":null,"duracao_segundos":null,"distancia_metros":null,
+                   "velocidade_media_kmh":20,"velocidade_maxima_kmh":51.5}
+                ]}""")));
+
+        var viagens = veiculos.viagens(7, OffsetDateTime.parse("2026-03-09T00:00:00-03:00"),
+                OffsetDateTime.parse("2026-03-10T00:00:00-03:00")).valor();
+
+        assertThat(viagens).containsExactly(
+                new ViagemDto(Instant.parse("2026-03-09T09:50:00Z"), Instant.parse("2026-03-09T10:08:00Z"), 1080L, 7400.0,
+                        24.6, null),
+                new ViagemDto(Instant.parse("2026-03-09T15:00:00Z"), null, null, null, 20.0, 51.5));
     }
 
     @Test

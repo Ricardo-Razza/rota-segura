@@ -9,6 +9,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   signal,
   untracked,
   viewChild,
@@ -246,12 +247,15 @@ export class ReplayTrajeto implements OnDestroy {
   readonly paradas = input<ParadaAprendida[]>([]);
   /** Escondido (a tela está no "ao vivo"): o dia escolhido é mantido. */
   readonly oculto = input(false);
+  /** Dia mostrado; a tela acompanha para as viagens do mesmo dia. */
+  readonly data = model(hojeIso());
+  /** Leva o replay a um horário (objeto novo a cada pedido, para repetir o mesmo horário). */
+  readonly irPara = input<{ em: string } | null>(null);
 
   protected readonly hora = hora;
   protected readonly velocidades = VELOCIDADES_REPLAY;
   protected readonly hoje = hojeIso();
 
-  protected readonly data = signal(this.hoje);
   protected readonly velocidade = signal<number>(4);
   protected readonly tocando = signal(false);
 
@@ -339,6 +343,15 @@ export class ReplayTrajeto implements OnDestroy {
       this.moverOnibus();
     });
     effect(() => this.desenharParadas());
+    effect(() => {
+      const pedido = this.irPara();
+      if (pedido) {
+        // Fora do trajeto guardado, vai até a ponta mais perto.
+        untracked(() =>
+          this.arrastar(Math.min(Math.max(instante(pedido.em), this.inicio()), this.fim())),
+        );
+      }
+    });
     effect(() => {
       if (this.oculto()) {
         untracked(() => this.parar());

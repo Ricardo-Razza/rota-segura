@@ -1,15 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, input, output } from '@angular/core';
+import { Component, input, model, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { EMPTY } from 'rxjs';
-import { DetalheVeiculo, StatusVeiculo } from '../../core/api/modelos';
+import { DetalheVeiculo, StatusVeiculo, Viagem } from '../../core/api/modelos';
 import { SseService } from '../../core/sse/sse.service';
 import { DetalheDoVeiculo } from './detalhe-veiculo';
 import { MapaVeiculos } from './mapa-veiculos';
 import { ReplayTrajeto } from './replay-trajeto';
+import { hojeIso } from './veiculos.logica';
 
 /** Mapas de mentira: o Leaflet não desenha no ambiente de teste. */
 @Component({
@@ -20,6 +21,8 @@ class ReplayFalso {
   readonly veiculoId = input.required<number>();
   readonly paradas = input<unknown[]>([]);
   readonly oculto = input(false);
+  readonly data = model('');
+  readonly irPara = input<{ em: string } | null>(null);
 }
 
 @Component({ selector: 'rs-mapa-veiculos', template: '' })
@@ -214,6 +217,87 @@ describe('detalhe do veículo', () => {
     await atualizar();
     expect(texto()).not.toContain('AAA0A07');
     expect(texto()).toContain('Tentar de novo');
+  });
+
+  const viagem = (partida: string | null, extra: Partial<Viagem> = {}): Viagem => ({
+    partida,
+    chegada: null,
+    duracaoSegundos: 1080,
+    distanciaMetros: 7400,
+    velocidadeMediaKmh: 24.6,
+    velocidadeMaximaKmh: 52,
+    ...extra,
+  });
+  const pedidoViagens = (data: string) =>
+    http.expectOne((r) => r.url === '/api/v1/veiculos/7/viagens' && r.params.get('data') === data);
+
+  it('viagens seguem o dia do replay e a partida leva o mapa até lá', async () => {
+    await responder(7);
+    replay().data.set('2026-03-09');
+    await atualizar();
+    pedidoViagens('2026-03-09').flush({
+      veiculoId: 7,
+      data: '2026-03-09',
+      viagens: [
+        viagem('2026-03-09T06:50:00', { chegada: '2026-03-09T07:08:00' }),
+        viagem('2026-03-09T12:00:00', { duracaoSegundos: 3900, distanciaMetros: null }),
+      ],
+      desatualizado: false,
+    });
+    await atualizar();
+
+    expect(texto('rs-viagens-do-dia h2')).toBe('Viagens do dia · 09/03');
+    const celulas = [...el().querySelectorAll('rs-viagens-do-dia tbody tr:first-child td')];
+    expect(celulas.map((c) => c.textContent!.trim())).toEqual([
+      '06:50',
+      '07:08',
+      '18 min',
+      '7,4 km',
+      '25 km/h',
+      '52 km/h',
+    ]);
+    // Falta a distância de uma viagem: o total do dia não é inventado.
+    expect(texto('.resumo')).toBe('2 viagens · — · 1 h 23 min no total');
+
+    botao('Ao vivo').click();
+    await atualizar();
+    botao('Ver no mapa a viagem das 06:50').click();
+    await atualizar();
+    expect(replay().oculto()).toBe(false);
+    expect(replay().irPara()).toEqual({ em: '2026-03-09T06:50:00' });
+  });
+
+  it('sem velocidade máxima no dia, a coluna não aparece', async () => {
+    await responder(7);
+    pedidoViagens(hojeIso()).flush({
+      veiculoId: 7,
+      data: hojeIso(),
+      viagens: [viagem(`${hojeIso()}T06:50:00`, { velocidadeMaximaKmh: null })],
+      desatualizado: false,
+    });
+    await atualizar();
+    expect(texto('rs-viagens-do-dia thead')).toContain('Vel. média');
+    expect(texto('rs-viagens-do-dia thead')).not.toContain('Vel. máxima');
+    expect(texto('.resumo')).toContain('1 viagem ·');
+  });
+
+  it('falha nas viagens não derruba o resto da tela', async () => {
+    await responder(7);
+    pedidoViagens(hojeIso()).flush('', { status: 503, statusText: 'Fora' });
+    await atualizar();
+    expect(texto('rs-viagens-do-dia')).toContain('Não foi possível carregar as viagens.');
+    expect(texto('h2')).toBe('R-07 · AAA0A07');
+
+    botao('Tentar de novo').click();
+    await atualizar();
+    pedidoViagens(hojeIso()).flush({
+      veiculoId: 7,
+      data: hojeIso(),
+      viagens: [],
+      desatualizado: false,
+    });
+    await atualizar();
+    expect(texto('rs-viagens-do-dia')).toContain('O rastreador não registrou viagens nesse dia.');
   });
 
   it('"Voltar ao mapa da frota" avisa a tela', async () => {

@@ -5,6 +5,7 @@ import br.com.ltgescolar.auth.application.EscopoService;
 import br.com.ltgescolar.auth.domain.AcaoAuditoria;
 import br.com.ltgescolar.dispositivos.integration.DispositivoFacialDto;
 import br.com.ltgescolar.dispositivos.integration.FonteDeDispositivos;
+import br.com.ltgescolar.jornada.application.JornadaProperties;
 import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia;
@@ -15,6 +16,7 @@ import br.com.ltgescolar.shared.erro.AcessoNegadoException;
 import br.com.ltgescolar.shared.erro.RecursoNaoEncontradoException;
 import br.com.ltgescolar.shared.erro.RequisicaoInvalidaException;
 import br.com.ltgescolar.shared.integration.Conversoes;
+import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.veiculos.domain.CorredorDaRota;
 import br.com.ltgescolar.veiculos.domain.CorredorDaRota.DiaDeRota;
 import br.com.ltgescolar.veiculos.domain.Geo;
@@ -30,10 +32,13 @@ import br.com.ltgescolar.veiculos.domain.PrevisaoPorTrajeto.Previsao;
 import br.com.ltgescolar.veiculos.domain.RastroDoDia.Cerca;
 import br.com.ltgescolar.veiculos.domain.RastroDoDia.PontoRastro;
 import br.com.ltgescolar.veiculos.integration.FonteDeVeiculos;
+import br.com.ltgescolar.veiculos.integration.ViagemDto;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -52,7 +57,8 @@ import org.springframework.stereotype.Service;
  * O que se aprende do trajeto guardado ({@code ponto_rastro}) de cada veículo: o caminho habitual, as paradas
  * reais e a previsão de chegada pela posição ao vivo. Também entrega o trajeto de um dia para o replay.
  * <p>
- * Tudo vem do banco próprio e das leituras já carregadas: nenhuma chamada nova à API externa.
+ * Tudo vem do banco próprio e das leituras já carregadas, sem chamada nova à API externa. A exceção são as
+ * viagens do dia, que quem calcula é o CORE, pelo rastreador.
  * <p>
  * LGPD: o trajeto e as paradas mostram por onde a rota passa (perto da casa das crianças). Saem só para quem
  * tem o veículo no escopo, cada consulta é auditada (só o id do veículo) e nenhum id de aluno vai junto.
@@ -71,6 +77,7 @@ public class HistoricoDeRotasService {
     private final AuditoriaService auditoria;
     private final RastreamentoProperties rastreamento;
     private final RotasProperties propriedades;
+    private final JornadaProperties jornadaProperties;
 
     private final Cache<Chave, HistoricoRota> historicos;
     private final Cache<LocalDate, Map<Long, List<Embarque>>> embarquesAnteriores;
@@ -78,7 +85,8 @@ public class HistoricoDeRotasService {
     public HistoricoDeRotasService(PontoRastroSalvoRepository salvos, JornadaService jornadas,
                                    CalendarioLetivo calendario, FonteDeDispositivos dispositivos,
                                    FonteDeVeiculos veiculos, EscopoService escopo, AuditoriaService auditoria,
-                                   RastreamentoProperties rastreamento, RotasProperties propriedades) {
+                                   RastreamentoProperties rastreamento, RotasProperties propriedades,
+                                   JornadaProperties jornadaProperties) {
         this.salvos = salvos;
         this.jornadas = jornadas;
         this.calendario = calendario;
@@ -88,6 +96,7 @@ public class HistoricoDeRotasService {
         this.auditoria = auditoria;
         this.rastreamento = rastreamento;
         this.propriedades = propriedades;
+        this.jornadaProperties = jornadaProperties;
         this.historicos = Caffeine.newBuilder().expireAfterWrite(propriedades.cache()).maximumSize(1_000).build();
         this.embarquesAnteriores = Caffeine.newBuilder().expireAfterWrite(propriedades.cache()).maximumSize(4).build();
     }
@@ -112,6 +121,31 @@ public class HistoricoDeRotasService {
                 })
                 .toList();
         return new TrajetoDoDia(veiculoId, dia, pontos, embarques, Destino.de(escola), base.desatualizado());
+    }
+
+    /** Viagens do ônibus num dia, pelo rastreador: só horários, distância e velocidade, sem local nem aluno. */
+    public ViagensDoDia viagens(long veiculoId, LocalDate data) {
+        LocalDate hoje = jornadas.hoje();
+        LocalDate dia = data != null ? data : hoje;
+        if (dia.isAfter(hoje)) {
+            throw new RequisicaoInvalidaException("A data das viagens não pode ser futura.");
+        }
+        exigirNoEscopo(veiculoId);
+        auditoria.registrar(AcaoAuditoria.ACESSO_LOCAL_EMBARQUE, "veiculo", veiculoId);
+
+        ZoneId zona = jornadaProperties.zona();
+        ResultadoCache<List<ViagemDto>> lidas = veiculos.viagens(veiculoId,
+                dia.atStartOfDay(zona).toOffsetDateTime(), dia.plusDays(1).atStartOfDay(zona).toOffsetDateTime());
+        List<Viagem> viagens = lidas.valor().stream()
+                .sorted(Comparator.comparing(ViagemDto::partida, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(v -> new Viagem(noFuso(v.partida(), zona), noFuso(v.chegada(), zona), v.duracaoSegundos(),
+                        v.distanciaMetros(), v.velocidadeMediaKmh(), v.velocidadeMaximaKmh()))
+                .toList();
+        return new ViagensDoDia(veiculoId, dia, viagens, lidas.desatualizado());
+    }
+
+    private static LocalDateTime noFuso(Instant instante, ZoneId zona) {
+        return instante == null ? null : LocalDateTime.ofInstant(instante, zona);
     }
 
     /** Paradas reais aprendidas dos embarques dos últimos dias letivos. */
@@ -337,6 +371,19 @@ public class HistoricoDeRotasService {
         public TrajetoDoDia {
             pontos = List.copyOf(pontos);
             embarques = List.copyOf(embarques);
+        }
+    }
+
+    /** Uma viagem, no horário local; nulo quando o rastreador não informou. */
+    public record Viagem(LocalDateTime partida, LocalDateTime chegada, Long duracaoSegundos, Double distanciaMetros,
+                         Double velocidadeMediaKmh, Double velocidadeMaximaKmh) {
+    }
+
+    /** @param desatualizado as viagens vieram do cache por falha da API externa */
+    public record ViagensDoDia(long veiculoId, LocalDate data, List<Viagem> viagens, boolean desatualizado) {
+
+        public ViagensDoDia {
+            viagens = List.copyOf(viagens);
         }
     }
 

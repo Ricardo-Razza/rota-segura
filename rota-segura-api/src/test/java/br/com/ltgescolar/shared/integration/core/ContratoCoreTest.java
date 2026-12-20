@@ -65,7 +65,8 @@ class ContratoCoreTest {
 
     /** Endpoints que o painel chama (GET). */
     private static final List<String> ENDPOINTS = List.of("/v1/situacao", "/v1/alunos", "/v1/alunos/{aluno}",
-            "/v1/veiculos", "/v1/veiculos/{veiculo}/posicao", "/v1/leitores", "/v1/escolas",
+            "/v1/veiculos", "/v1/veiculos/{veiculo}/posicao", "/v1/veiculos/{veiculo}/viagens",
+            "/v1/leitores", "/v1/escolas",
             "/v1/escolas/{escola}/calendario", "/v1/indicadores/dia", "/v1/indicadores/frequencia", "/v1/frequencia");
 
     /**

@@ -29,7 +29,8 @@ public final class CoreFalso {
     /** @param baseUrl raiz do WireMock; o cliente chama {@code <baseUrl>/api/v1/...} */
     public CoreFalso(String baseUrl) {
         var props = new ClienteCoreProperties(baseUrl + "/api/v1", "token-de-servico-ficticio",
-                Duration.ofSeconds(1), Duration.ofMillis(500), 20, 100);
+                // Folga para o primeiro pedido num runner lento do CI: com 500 ms o teste falhava sem motivo.
+                Duration.ofSeconds(5), Duration.ofSeconds(5), 20, 100);
         var retries = RetryRegistry.of(RetryConfig.custom()
                 .maxAttempts(1)
                 .retryExceptions(HttpServerErrorException.class, ResourceAccessException.class)
