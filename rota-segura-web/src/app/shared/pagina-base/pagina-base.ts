@@ -32,7 +32,7 @@ export function rotasProvisorias(titulo: string, fase: string) {
   return [
     {
       path: '',
-      title: `${titulo} · Rota Segura`,
+      title: `${titulo} · LTG Escolar`,
       component: PaginaBase,
       data: { titulo, fase },
     },

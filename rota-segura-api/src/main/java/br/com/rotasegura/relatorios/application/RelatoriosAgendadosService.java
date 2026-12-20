@@ -129,8 +129,8 @@ public class RelatoriosAgendadosService {
             MimeMessage mensagem = remetente.createMimeMessage();
             MimeMessageHelper ajudante = new MimeMessageHelper(mensagem, true, "UTF-8");
             ajudante.setTo(usuario.getEmail());
-            ajudante.setSubject("Rota Segura · " + exportacao.tabela().titulo() + " (" + exportacao.tabela().periodo() + ")");
-            ajudante.setText("Segue em anexo o relatório semanal que você agendou no painel Rota Segura.");
+            ajudante.setSubject("LTG Escolar · " + exportacao.tabela().titulo() + " (" + exportacao.tabela().periodo() + ")");
+            ajudante.setText("Segue em anexo o relatório semanal que você agendou no painel LTG Escolar.");
             ajudante.addAttachment(exportacao.nomeArquivo(), new ByteArrayResource(anexo), Formato.CSV.contentType);
             remetente.send(mensagem);
             return true;

@@ -15,8 +15,8 @@ import { Icone } from '../../shared/ui/icone';
         <div class="rs-marca marca">
           <img src="logo.png" alt="" width="56" height="45" />
           <span
-            ><span class="rs-marca__rota">Rota </span
-            ><span class="rs-marca__segura">Segura</span></span
+            ><span class="rs-marca__inicio">LTG </span
+            ><span class="rs-marca__fim">Escolar</span></span
           >
         </div>
         <h1>Cada aluno, do ônibus à <span class="destaque">sala de aula</span>.</h1>

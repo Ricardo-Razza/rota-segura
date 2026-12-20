@@ -1,5 +1,5 @@
 /*
- * Tokens de design do Rota Segura, derivados do Sistema de Cores (Design System v0.1).
+ * Tokens de design do LTG Escolar, derivados do Sistema de Cores (Design System v0.1).
  * Tema escuro é o padrão; o claro é alternável (data-tema="claro").
  * Componentes usam sempre o token semântico, nunca o hex literal.
  */
@@ -189,7 +189,7 @@ select {
   letter-spacing: -0.01em;
 }
 
-/* Marca: símbolo do logotipo + nome com as cores do logo (Rota azul, Segura verde). */
+/* Marca: símbolo do logotipo + nome com as cores do logo (LTG azul, Escolar verde). */
 .rs-marca {
   display: inline-flex;
   align-items: center;
@@ -203,10 +203,10 @@ select {
   width: 40px;
   height: auto;
 }
-.rs-marca__rota {
+.rs-marca__inicio {
   color: var(--marca-secundaria);
 }
-.rs-marca__segura {
+.rs-marca__fim {
   color: var(--marca);
 }
 

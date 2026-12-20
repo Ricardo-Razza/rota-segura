@@ -1,6 +1,6 @@
 # rota-segura-web
 
-Frontend do painel Rota Segura (Angular 22, standalone, signals, zoneless). Visão geral, variáveis e
+Frontend do painel LTG Escolar (Angular 22, standalone, signals, zoneless). Visão geral, variáveis e
 limitações no [README da raiz](../README.md).
 
 ## Comandos
@@ -18,7 +18,7 @@ limitações no [README da raiz](../README.md).
 - `src/app/core`: autenticação (JWT em memória e refresh por cookie), interceptors, SSE, toasts, tema, filtros globais e cliente do painel (`api/painel-api.service.ts`).
 - `src/app/shared`: design system (`kpi-card`, `chart-card` com 4 estados, `status-badge`, `data-table`, `date-range-picker`, `filter-chips`), gráficos com o tema dos tokens e formatação pt-BR.
 - `src/app/features`: dashboard, presença, jornada, veículos e leitores, alertas, alunos, relatórios e modo operação (`/operacao`), todos com lazy loading.
-- `src/styles.css`: tokens do Sistema de Cores Rota Segura (tema escuro e claro). Os componentes usam sempre o token, nunca o hex.
+- `src/styles.css`: tokens do Sistema de Cores LTG Escolar (tema escuro e claro). Os componentes usam sempre o token, nunca o hex.
 
 ## App no celular (PWA)
 
@@ -50,7 +50,7 @@ Na primeira execução o Bubblewrap baixa o JDK 17 e o Android SDK (~1 GB).
    npx @bubblewrap/cli init --manifest https://$DOMINIO/manifest.webmanifest
    ```
 
-   Responda: pacote (ex.: `br.com.rotasegura.gestao`), nome, e crie a keystore (`android.keystore`).
+   Responda: pacote (ex.: `br.com.ltgescolar.gestao`), nome, e crie a keystore (`android.keystore`).
    Guarde a keystore e as senhas num cofre: sem elas não dá para publicar atualizações.
 
 2. Gerar o APK assinado (`app-release-signed.apk`):
