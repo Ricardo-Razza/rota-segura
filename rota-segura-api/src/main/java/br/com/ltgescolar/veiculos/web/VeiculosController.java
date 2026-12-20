@@ -4,6 +4,7 @@ import br.com.ltgescolar.shared.web.RespostaEmCache;
 import br.com.ltgescolar.veiculos.application.HistoricoDeRotasService;
 import br.com.ltgescolar.veiculos.application.HistoricoDeRotasService.ParadasDoVeiculo;
 import br.com.ltgescolar.veiculos.application.HistoricoDeRotasService.TrajetoDoDia;
+import br.com.ltgescolar.veiculos.application.HistoricoDeRotasService.ViagensDoDia;
 import br.com.ltgescolar.veiculos.application.RastreamentoService;
 import br.com.ltgescolar.veiculos.application.RastreamentoService.RastreamentoAoVivo;
 import br.com.ltgescolar.veiculos.application.RastreamentoService.RastreioVeiculo;
@@ -70,6 +71,14 @@ public class VeiculosController {
     TrajetoDoDia trajeto(@PathVariable long id,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data) {
         return historico.trajeto(id, data);
+    }
+
+    @GetMapping("/{id}/viagens")
+    @Operation(summary = "Viagens de um dia (padrão: hoje) pelo rastreador: partida, chegada, duração, distância e "
+            + "velocidades. Sem local e sem aluno. Acesso auditado.")
+    ViagensDoDia viagens(@PathVariable long id,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data) {
+        return historico.viagens(id, data);
     }
 
     @GetMapping("/{id}/paradas")

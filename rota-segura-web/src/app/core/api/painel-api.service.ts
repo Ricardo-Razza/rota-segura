@@ -20,6 +20,7 @@ import {
   PerfilAluno,
   PresencaHoje,
   TrajetoDoDia,
+  ViagensDoDia,
   PresencaPeriodo,
   PreviaRelatorio,
   QuadroDoDia,
@@ -110,6 +111,14 @@ export class PainelApi {
   /** Trajeto guardado de um dia para o replay (auditado; só id e data na URL). */
   trajeto(id: number, data: string): Observable<TrajetoDoDia> {
     return this.http.get<TrajetoDoDia>(`${API}/veiculos/${id}/trajeto`, {
+      ...LEITURA,
+      params: new HttpParams().set('data', data),
+    });
+  }
+
+  /** Viagens de um dia pelo rastreador (auditado; só id e data na URL). */
+  viagens(id: number, data: string): Observable<ViagensDoDia> {
+    return this.http.get<ViagensDoDia>(`${API}/veiculos/${id}/viagens`, {
       ...LEITURA,
       params: new HttpParams().set('data', data),
     });

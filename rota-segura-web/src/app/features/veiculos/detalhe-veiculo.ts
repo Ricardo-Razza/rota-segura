@@ -2,12 +2,14 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -26,10 +28,12 @@ import { ReplayTrajeto } from './replay-trajeto';
 import {
   ESTADO_VEICULO,
   distancia,
+  hojeIso,
   horariosDaParada,
   situacaoGps,
   textoPrevisao,
 } from './veiculos.logica';
+import { ViagensDoDia } from './viagens-do-dia';
 
 type Visao = 'replay' | 'aovivo';
 
@@ -47,6 +51,7 @@ type Visao = 'replay' | 'aovivo';
     ReplayTrajeto,
     RouterLink,
     StatusBadge,
+    ViagensDoDia,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -184,9 +189,12 @@ type Visao = 'replay' | 'aovivo';
 
     <!-- O replay só é escondido (não destruído) no "ao vivo": o dia escolhido continua lá na volta. -->
     <rs-replay-trajeto
+      #replay
       [veiculoId]="veiculoId()"
       [paradas]="paradasNoMapa()"
       [oculto]="visao() !== 'replay'"
+      [(data)]="dia"
+      [irPara]="momento()"
     >
       <div visao>
         @if (visao() === 'replay') {
@@ -219,6 +227,8 @@ type Visao = 'replay' | 'aovivo';
         <ng-container *ngTemplateOutlet="notaDasParadas" />
       </rs-chart-card>
     }
+
+    <rs-viagens-do-dia [veiculoId]="veiculoId()" [data]="dia()" (verNoMapa)="verNoMapa($event)" />
 
     @if (detalhe.dados(); as d) {
       <section class="painel embarques" aria-labelledby="titulo-embarques">
@@ -332,6 +342,11 @@ export class DetalheDoVeiculo {
     source: () => this.veiculoId(),
     computation: () => 'replay',
   });
+  /** Dia do replay e das viagens. */
+  protected readonly dia = signal(hojeIso());
+  protected readonly momento = signal<{ em: string } | null>(null);
+  private readonly replay = viewChild('replay', { read: ElementRef });
+
   /** Lista de embarques: começa oculta e fica como o usuário deixar ao trocar de veículo. */
   protected readonly aberto = signal(false);
 
@@ -361,5 +376,12 @@ export class DetalheDoVeiculo {
 
   protected ver(visao: Visao): void {
     this.visao.set(visao);
+  }
+
+  /** Abre o replay na partida da viagem e traz o mapa para a tela. */
+  protected verNoMapa(em: string): void {
+    this.ver('replay');
+    this.momento.set({ em });
+    (this.replay()?.nativeElement as HTMLElement | undefined)?.scrollIntoView?.({ block: 'start' });
   }
 }

@@ -31,6 +31,7 @@ import br.com.ltgescolar.veiculos.domain.PontoRastroSalvo;
 import br.com.ltgescolar.veiculos.domain.PontoRastroSalvoRepository;
 import br.com.ltgescolar.veiculos.integration.DadosVeiculoDto;
 import br.com.ltgescolar.veiculos.integration.VeiculoDto;
+import br.com.ltgescolar.veiculos.integration.ViagemDto;
 import br.com.ltgescolar.veiculos.integration.FonteDeVeiculos;
 import java.time.Clock;
 import java.time.Instant;
@@ -164,6 +165,30 @@ class RotasEndpointsTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/veiculos/99/trajeto").with(perfil("GESTAO")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void viagensDoDiaEmOrdemNoHorarioLocalSemLocalEAuditadas() throws Exception {
+        when(veiculos.viagens(8, Instant.parse("2026-03-09T03:00:00Z"), Instant.parse("2026-03-10T03:00:00Z")))
+                .thenReturn(new ResultadoCache<>(List.of(
+                        new ViagemDto(Instant.parse("2026-03-09T15:00:00Z"), null, null, null, null, null),
+                        new ViagemDto(Instant.parse("2026-03-09T09:50:00Z"), Instant.parse("2026-03-09T10:08:00Z"),
+                                1080L, 7400.0, 24.6, 52.0)), AGORA, false));
+        long antes = auditoria.count();
+        mvc.perform(get("/api/v1/veiculos/8/viagens").param("data", "2026-03-09").with(perfil("GESTAO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.viagens.length()").value(2))
+                .andExpect(jsonPath("$.viagens[0].partida").value(containsString("2026-03-09T06:50")))
+                .andExpect(jsonPath("$.viagens[0].chegada").value(containsString("07:08")))
+                .andExpect(jsonPath("$.viagens[0].distanciaMetros").value(7400.0))
+                .andExpect(jsonPath("$.viagens[1].partida").value(containsString("12:00")))
+                .andExpect(jsonPath("$.desatualizado").value(false));
+        assertThat(auditoria.count()).isEqualTo(antes + 1);
+
+        mvc.perform(get("/api/v1/veiculos/8/viagens").param("data", "2026-03-11").with(perfil("GESTAO")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/veiculos/8/viagens").with(token("MONITOR", List.of(), List.of(7L))))
+                .andExpect(status().isForbidden());
     }
 
     @Test

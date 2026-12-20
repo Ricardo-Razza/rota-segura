@@ -642,6 +642,23 @@ export interface TrajetoDoDia {
   desatualizado: boolean;
 }
 
+/** Trecho em que o ônibus andou, pelo rastreador. Nulo = o rastreador não informou. */
+export interface Viagem {
+  partida: string | null;
+  chegada: string | null;
+  duracaoSegundos: number | null;
+  distanciaMetros: number | null;
+  velocidadeMediaKmh: number | null;
+  velocidadeMaximaKmh: number | null;
+}
+
+export interface ViagensDoDia {
+  veiculoId: number;
+  data: string;
+  viagens: Viagem[];
+  desatualizado: boolean;
+}
+
 /** Parada real aprendida dos embarques (sem aluno, só contagens). */
 export interface ParadaAprendida {
   latitude: number;

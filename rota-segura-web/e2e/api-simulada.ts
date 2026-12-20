@@ -643,6 +643,31 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
         desatualizado: false,
       });
     }
+    if (/^\/veiculos\/\d+\/viagens$/.test(caminho)) {
+      return json({
+        veiculoId: Number(caminho.split('/')[2]),
+        data: DIA,
+        viagens: [
+          {
+            partida: `${DIA}T07:05:00`,
+            chegada: `${DIA}T07:25:00`,
+            duracaoSegundos: 1200,
+            distanciaMetros: 7400,
+            velocidadeMediaKmh: 22.2,
+            velocidadeMaximaKmh: 48,
+          },
+          {
+            partida: `${DIA}T11:50:00`,
+            chegada: `${DIA}T12:55:00`,
+            duracaoSegundos: 3900,
+            distanciaMetros: 18250,
+            velocidadeMediaKmh: 16.8,
+            velocidadeMaximaKmh: 51,
+          },
+        ],
+        desatualizado: false,
+      });
+    }
     if (/^\/veiculos\/\d+\/paradas$/.test(caminho)) {
       const parada = (latitude: number, longitude: number, h: string) => ({
         latitude,

@@ -5,6 +5,11 @@
   min-width: 0;
 }
 
+/* Ao abrir uma viagem, o mapa para abaixo da barra fixa do topo. */
+rs-replay-trajeto {
+  scroll-margin-top: 96px;
+}
+
 .painel {
   border: 1px solid var(--vidro-borda);
   border-radius: var(--raio-vidro);
