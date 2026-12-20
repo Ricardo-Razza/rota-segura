@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 export default [
   {
     path: '',
-    title: 'Análises · Rota Segura',
+    title: 'Análises · LTG Escolar',
     loadComponent: () => import('./analises').then((m) => m.Analises),
   },
 ] satisfies Routes;

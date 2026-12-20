@@ -4,20 +4,20 @@ import { autenticadoGuard, permissaoGuard } from './core/auth/auth.guards';
 export const routes: Routes = [
   {
     path: 'login',
-    title: 'Entrar · Rota Segura',
+    title: 'Entrar · LTG Escolar',
     loadComponent: () => import('./features/login/login').then((m) => m.Login),
   },
   {
     // Vitrine dos componentes: não usa dados nem API, por isso fica fora da área autenticada.
     path: 'design-system',
-    title: 'Design system · Rota Segura',
+    title: 'Design system · LTG Escolar',
     loadComponent: () =>
       import('./features/design-system/design-system').then((m) => m.DesignSystem),
   },
   {
     // Modo TV: fora do shell (sem menu), mas autenticado.
     path: 'operacao',
-    title: 'Modo operação · Rota Segura',
+    title: 'Modo operação · LTG Escolar',
     canActivate: [autenticadoGuard, permissaoGuard('operacao.ver')],
     loadComponent: () => import('./features/operacao/operacao').then((m) => m.Operacao),
   },
@@ -31,33 +31,33 @@ export const routes: Routes = [
       // Cada área exige a permissão do CORE que a libera (o menu, em DESTINOS e SECOES_*, usa as mesmas).
       {
         path: 'cadastros/escolas',
-        title: 'Escolas e turmas · Rota Segura',
+        title: 'Escolas e turmas · LTG Escolar',
         canActivate: [permissaoGuard('escolas.editar')],
         loadComponent: () =>
           import('./features/cadastros/escolas-turmas').then((m) => m.EscolasTurmas),
       },
       {
         path: 'cadastros/calendario',
-        title: 'Calendário escolar · Rota Segura',
+        title: 'Calendário escolar · LTG Escolar',
         canActivate: [permissaoGuard('escolas.editar')],
         loadComponent: () => import('./features/cadastros/calendario').then((m) => m.Calendario),
       },
       {
         path: 'cadastros/alunos',
-        title: 'Cadastro de alunos · Rota Segura',
+        title: 'Cadastro de alunos · LTG Escolar',
         canActivate: [permissaoGuard('alunos.editar')],
         loadComponent: () =>
           import('./features/cadastros/alunos-cadastro').then((m) => m.AlunosCadastro),
       },
       {
         path: 'cadastros/leitores',
-        title: 'Leitores faciais · Rota Segura',
+        title: 'Leitores faciais · LTG Escolar',
         canActivate: [permissaoGuard('leitores.gerenciar')],
         loadComponent: () => import('./features/cadastros/leitores').then((m) => m.Leitores),
       },
       {
         path: 'cadastros/usuarios',
-        title: 'Usuários · Rota Segura',
+        title: 'Usuários · LTG Escolar',
         canActivate: [permissaoGuard('usuarios.gerenciar')],
         loadComponent: () => import('./features/usuarios/usuarios').then((m) => m.Usuarios),
       },

@@ -1,4 +1,4 @@
-# Rota Segura · Gestão Escolar
+# LTG Escolar · Painel de gestão
 
 Painel de gestão que acompanha a **jornada do aluno** no transporte escolar por reconhecimento facial:
 embarque (leitor no ônibus) → chegada (leitor na escola), com divergências, alertas, tempo real e relatórios.

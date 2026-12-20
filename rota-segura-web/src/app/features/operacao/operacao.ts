@@ -68,8 +68,8 @@ export function paineisPorEscola(
       <header>
         <span class="rs-marca"
           ><img src="logo.png" alt="" width="44" height="35" /><span
-            ><span class="rs-marca__rota">Rota </span
-            ><span class="rs-marca__segura">Segura</span></span
+            ><span class="rs-marca__inicio">LTG </span
+            ><span class="rs-marca__fim">Escolar</span></span
           ></span
         >
         <h1>{{ atual()?.titulo ?? 'Carregando…' }}</h1>
