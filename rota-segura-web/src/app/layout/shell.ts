@@ -111,8 +111,7 @@ export function iniciais(nome: string | null | undefined): string {
       <a class="marca" routerLink="/dashboard" queryParamsHandling="preserve" aria-label="Início">
         <img src="logo.png" alt="" width="36" height="29" />
         <span class="marca__nome rs-marca"
-          ><span class="rs-marca__rota">Rota</span
-          ><span class="rs-marca__segura">Segura</span></span
+          ><span class="rs-marca__inicio">LTG</span><span class="rs-marca__fim">Escolar</span></span
         >
       </a>
 

@@ -1,7 +1,10 @@
-# Rota Segura — Gestão Escolar
+# LTG Escolar — Painel de gestão
 
 Painel de gestão escolar que acompanha a **jornada do aluno** no transporte escolar por reconhecimento facial.
 Este arquivo é a especificação do projeto. Leia inteiro antes de qualquer tarefa e siga as regras abaixo em todas as sessões.
+
+> **Nome (desde 2026-12-20):** o projeto se chamava Rota Segura e passou a ser **LTG Escolar** (`ltgescolar` nos nomes técnicos). Na tela, nos PDFs e nos e-mails, sempre LTG Escolar.
+> Continuam com o nome antigo, de propósito: o repositório, as pastas `rota-segura-api` e `rota-segura-web`, o Docker Compose e a stack do Portainer, o banco `rota_segura`, as variáveis `ROTA_*` e as migrações já aplicadas. Não renomear sem combinar.
 
 > **Direção atual (desde 2026-12-05): migração para a API v1 do CORE.**
 > O painel já está pronto sobre a API da PoC. Agora ele passa a falar com a **API v1 do CORE** (Laravel, time do Renan), com o **login do CORE**, e será publicado em `gestao.rotasegurabr.com.br`.
@@ -153,11 +156,11 @@ Detalhes que seguem valendo no adaptador da PoC:
 ## 7. Identidade visual
 
 Manter o padrão das telas atuais do sistema:
-- Fonte da verdade: **Sistema de Cores Rota Segura (Design System v0.1)**, aplicado em `rota-segura-web/src/styles.css`. Componentes usam sempre o token, nunca o hex literal.
+- Fonte da verdade: **Sistema de Cores LTG Escolar (Design System v0.1)**, aplicado em `rota-segura-web/src/styles.css`. Componentes usam sempre o token, nunca o hex literal.
 - Marca (derivada do logo): verde `#2F8A44` (primária: confirmar/avançar), azul `#1D54A8` (secundária: navegação, links, mapas), amarelo `#F8C807` (acento pontual, sempre com texto escuro), teal `#2EA482` (apoio). Proporção 60% neutro · 30% verde+azul · 10% amarelo.
 - Tema escuro padrão: fundo `#07111F`, superfície `#0F1C30`, elevada `#142440`, borda `#1F2F48`, texto `#EEF2F8` / secundário `#AEBAC9`; marca `#6FC285`. Tema claro alternável: fundo `#F4F6F8`, superfície `#FFFFFF`, borda `#E2E7ED`, texto `#0F1D33` / secundário `#4A5668`.
 - Semânticas (claro / escuro): sucesso `#2F8A44`/`#6FC285`, info `#1D54A8`/`#7FA6EC`, atenção `#D8AA00`/`#FFDB47`, crítico `#CF2E2E`/`#FF6B6B`. Texto em âmbar no tema claro usa `--atencao-texto` `#7A5F00` (AA).
-- Tipografia: Plus Jakarta Sans (interface) e JetBrains Mono (valores técnicos). Logo: `rota-segura-web/public/logo.svg` (só o símbolo), acompanhado do nome "Rota" em azul e "Segura" em verde.
+- Tipografia: Plus Jakarta Sans (interface) e JetBrains Mono (valores técnicos). Logo: `rota-segura-web/public/logo.svg` (só o símbolo), acompanhado do nome "LTG" em azul e "Escolar" em verde.
 - Menu lateral recolhível com grupos **OPERACIONAL** (Dashboard, Presença, Jornada, Veículos, Alertas) e **GESTÃO** (Alunos, Relatórios); rodapé com usuário, perfil, troca de tema e sair. Com o CORE, cada item aparece conforme as permissões do `/v1/me`.
 - Filtros globais no topo (ano letivo, escola, ano escolar, turma) guardados num store e refletidos na URL.
 - Todo card trata quatro estados: **carregando, vazio, erro (com "tentar de novo") e desatualizado**.

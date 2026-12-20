@@ -32,7 +32,7 @@ final class EscritorPdf {
         Font cabecalho = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8, Color.WHITE);
         Font corpo = FontFactory.getFont(FontFactory.HELVETICA, 8);
 
-        documento.add(new Paragraph("Rota Segura · " + tabela.titulo(), titulo));
+        documento.add(new Paragraph("LTG Escolar · " + tabela.titulo(), titulo));
         documento.add(new Paragraph("Período: " + tabela.periodo() + " · " + tabela.linhas().size() + " linhas",
                 subtitulo));
         documento.add(new Paragraph(" "));
