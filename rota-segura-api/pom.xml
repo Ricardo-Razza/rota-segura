@@ -10,10 +10,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>br.com.rotasegura</groupId>
-    <artifactId>rota-segura-api</artifactId>
+    <groupId>br.com.ltgescolar</groupId>
+    <artifactId>ltgescolar-api</artifactId>
     <version>0.1.0-SNAPSHOT</version>
-    <name>rota-segura-api</name>
+    <name>ltgescolar-api</name>
     <description>Painel de gestão escolar - jornada do aluno no transporte escolar</description>
 
     <properties>
@@ -163,8 +163,8 @@
                         </goals>
                         <configuration>
                             <includes>
-                                <include>br/com/rotasegura/*/domain/**</include>
-                                <include>br/com/rotasegura/*/application/**</include>
+                                <include>br/com/ltgescolar/*/domain/**</include>
+                                <include>br/com/ltgescolar/*/application/**</include>
                             </includes>
                             <rules>
                                 <rule>
