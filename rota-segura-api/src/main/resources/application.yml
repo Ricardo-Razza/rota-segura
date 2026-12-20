@@ -10,7 +10,7 @@ server:
 
 spring:
   application:
-    name: rota-segura-api
+    name: ltgescolar-api
   # Requisições em virtual threads: espera de rede (CORE, PoC, banco) não prende thread do Tomcat, então
   # muitas telas abertas ao mesmo tempo não esgotam o servidor.
   threads:
@@ -41,10 +41,10 @@ spring:
       ddl-auto: validate
     properties:
       # MySQL não guarda fuso no datetime: tudo é gravado e lido em UTC; a conversão para o horário local
-      # acontece só na exibição (rota-segura.jornada.zona).
+      # acontece só na exibição (ltgescolar.jornada.zona).
       hibernate.jdbc.time_zone: UTC
 
-rota-segura:
+ltgescolar:
   api-externa:
     base-url: ${ROTA_API_BASE_URL}
     # Valor completo do cabeçalho Authorization; vazio = sem cabeçalho.

@@ -10,7 +10,7 @@ RUN chmod +x mvnw && for i in 1 2 3 4 5; do \
         echo "Download do Maven falhou (tentativa $i de 5)."; sleep $((i * 10)); \
     done; exit 1
 COPY src/ src/
-RUN ./mvnw -q -B package -DskipTests && cp target/rota-segura-api-*.jar app.jar
+RUN ./mvnw -q -B package -DskipTests && cp target/ltgescolar-api-*.jar app.jar
 
 # Estágio 2: runtime enxuto, usuário sem privilégio.
 FROM eclipse-temurin:21-jre

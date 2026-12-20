@@ -2,7 +2,7 @@
 <configuration>
     <!-- LGPD: toda mensagem passa pela máscara de CPF, telefone e e-mail antes de ser gravada. -->
     <conversionRule conversionWord="msgLgpd"
-                    class="br.com.rotasegura.shared.logging.MensagemMascaradaConverter"/>
+                    class="br.com.ltgescolar.shared.logging.MensagemMascaradaConverter"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
