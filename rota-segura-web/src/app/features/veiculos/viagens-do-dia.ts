@@ -6,7 +6,7 @@ import { dataCurta, hora } from '../../shared/formato';
 import { ChartCard } from '../../shared/ui/chart-card';
 import { distancia, duracao, somaOuNulo, velocidade } from './veiculos.logica';
 
-/** Viagens do ônibus num dia, pelo rastreador. O horário de partida leva o replay até lá. */
+/** Viagens do ônibus num dia, como o rastreador registrou. O horário de partida leva o replay até lá. */
 @Component({
   selector: 'rs-viagens-do-dia',
   imports: [ChartCard],
@@ -26,7 +26,7 @@ import { distancia, duracao, somaOuNulo, velocidade } from './veiculos.logica';
           <strong>{{ d.viagens.length }}</strong>
           {{ d.viagens.length === 1 ? 'viagem' : 'viagens' }} ·
           <strong>{{ distancia(total().distancia) }}</strong> ·
-          <strong>{{ duracao(total().duracao) }}</strong> em movimento
+          <strong>{{ duracao(total().duracao) }}</strong> no total
         </p>
         <div class="rolagem" tabindex="0" role="region" aria-label="Viagens do dia">
           <table>
@@ -37,7 +37,9 @@ import { distancia, duracao, somaOuNulo, velocidade } from './veiculos.logica';
                 <th scope="col" class="num">Duração</th>
                 <th scope="col" class="num">Distância</th>
                 <th scope="col" class="num">Vel. média</th>
-                <th scope="col" class="num">Vel. máxima</th>
+                @if (temMaxima()) {
+                  <th scope="col" class="num">Vel. máxima</th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -61,15 +63,17 @@ import { distancia, duracao, somaOuNulo, velocidade } from './veiculos.logica';
                   <td class="num">{{ duracao(v.duracaoSegundos) }}</td>
                   <td class="num">{{ distancia(v.distanciaMetros) }}</td>
                   <td class="num">{{ velocidade(v.velocidadeMediaKmh) }}</td>
-                  <td class="num">{{ velocidade(v.velocidadeMaximaKmh) }}</td>
+                  @if (temMaxima()) {
+                    <td class="num">{{ velocidade(v.velocidadeMaximaKmh) }}</td>
+                  }
                 </tr>
               }
             </tbody>
           </table>
         </div>
         <p class="rs-nota">
-          Cada linha é um trecho em que o ônibus andou, pelo GPS. Uma ida à escola pode aparecer em
-          mais de uma linha.
+          Como o rastreador registrou: uma ida à escola pode virar mais de uma viagem, e a duração
+          inclui o tempo parado que ele não percebeu.
         </p>
       }
     </rs-chart-card>
@@ -146,6 +150,11 @@ export class ViagensDoDia {
       return this.api.viagens(Number(id), data);
     },
     { vazio: (d) => d.viagens.length === 0 },
+  );
+
+  /** Há rastreador que não manda a máxima: sem nenhuma no dia, a coluna não aparece. */
+  protected readonly temMaxima = computed(() =>
+    (this.carga.dados()?.viagens ?? []).some((v) => v.velocidadeMaximaKmh !== null),
   );
 
   protected readonly total = computed(() => {

@@ -20,7 +20,9 @@ public enum RecursoCore implements RecursoProtegido {
     /** {@code GET /frequencia}: a situação de cada aluno nos dias que o CORE já fechou. */
     FREQUENCIA("core-frequencia", true),
     /** {@code GET /veiculos/{id}/posicao}: última posição do rastreador, consultada a cada poucos segundos. */
-    POSICAO("core-posicao", true);
+    POSICAO("core-posicao", true),
+    /** {@code GET /veiculos/{id}/viagens}: viagens do período, calculadas pelo CORE com o rastreador. */
+    VIAGENS("core-viagens", true);
 
     private final String nome;
     private final boolean tempoReal;

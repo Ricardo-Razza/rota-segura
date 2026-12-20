@@ -3,7 +3,7 @@ package br.com.ltgescolar.veiculos.integration;
 import br.com.ltgescolar.shared.erro.RecursoNaoEncontradoException;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
@@ -18,7 +18,7 @@ public interface FonteDeVeiculos {
     DadosVeiculoDto dados(long id);
 
     /** Viagens do rastreador entre {@code inicio} e {@code fim}. A PoC não tem esse dado. */
-    default ResultadoCache<List<ViagemDto>> viagens(long id, Instant inicio, Instant fim) {
+    default ResultadoCache<List<ViagemDto>> viagens(long id, OffsetDateTime inicio, OffsetDateTime fim) {
         throw new RecursoNaoEncontradoException("As viagens ainda não estão disponíveis.", "viagens_indisponiveis");
     }
 }

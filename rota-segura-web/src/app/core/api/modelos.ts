@@ -642,7 +642,7 @@ export interface TrajetoDoDia {
   desatualizado: boolean;
 }
 
-/** Trecho em que o ônibus andou, pelo rastreador. Nulo = o rastreador não informou. */
+/** Viagem como o rastreador registrou. Nulo = o rastreador não informou. */
 export interface Viagem {
   partida: string | null;
   chegada: string | null;

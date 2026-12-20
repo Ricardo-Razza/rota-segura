@@ -257,7 +257,7 @@ describe('detalhe do veículo', () => {
       '52 km/h',
     ]);
     // Falta a distância de uma viagem: o total do dia não é inventado.
-    expect(texto('.resumo')).toBe('2 viagens · — · 1 h 23 min em movimento');
+    expect(texto('.resumo')).toBe('2 viagens · — · 1 h 23 min no total');
 
     botao('Ao vivo').click();
     await atualizar();
@@ -265,6 +265,20 @@ describe('detalhe do veículo', () => {
     await atualizar();
     expect(replay().oculto()).toBe(false);
     expect(replay().irPara()).toEqual({ em: '2026-03-09T06:50:00' });
+  });
+
+  it('sem velocidade máxima no dia, a coluna não aparece', async () => {
+    await responder(7);
+    pedidoViagens(hojeIso()).flush({
+      veiculoId: 7,
+      data: hojeIso(),
+      viagens: [viagem(`${hojeIso()}T06:50:00`, { velocidadeMaximaKmh: null })],
+      desatualizado: false,
+    });
+    await atualizar();
+    expect(texto('rs-viagens-do-dia thead')).toContain('Vel. média');
+    expect(texto('rs-viagens-do-dia thead')).not.toContain('Vel. máxima');
+    expect(texto('.resumo')).toContain('1 viagem ·');
   });
 
   it('falha nas viagens não derruba o resto da tela', async () => {

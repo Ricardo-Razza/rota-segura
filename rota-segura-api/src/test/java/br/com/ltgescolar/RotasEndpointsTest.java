@@ -37,6 +37,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -169,7 +170,8 @@ class RotasEndpointsTest {
 
     @Test
     void viagensDoDiaEmOrdemNoHorarioLocalSemLocalEAuditadas() throws Exception {
-        when(veiculos.viagens(8, Instant.parse("2026-03-09T03:00:00Z"), Instant.parse("2026-03-10T03:00:00Z")))
+        when(veiculos.viagens(8, OffsetDateTime.parse("2026-03-09T00:00:00-03:00"),
+                OffsetDateTime.parse("2026-03-10T00:00:00-03:00")))
                 .thenReturn(new ResultadoCache<>(List.of(
                         new ViagemDto(Instant.parse("2026-03-09T15:00:00Z"), null, null, null, null, null),
                         new ViagemDto(Instant.parse("2026-03-09T09:50:00Z"), Instant.parse("2026-03-09T10:08:00Z"),

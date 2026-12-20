@@ -134,8 +134,8 @@ public class HistoricoDeRotasService {
         auditoria.registrar(AcaoAuditoria.ACESSO_LOCAL_EMBARQUE, "veiculo", veiculoId);
 
         ZoneId zona = jornadaProperties.zona();
-        ResultadoCache<List<ViagemDto>> lidas = veiculos.viagens(veiculoId, dia.atStartOfDay(zona).toInstant(),
-                dia.plusDays(1).atStartOfDay(zona).toInstant());
+        ResultadoCache<List<ViagemDto>> lidas = veiculos.viagens(veiculoId,
+                dia.atStartOfDay(zona).toOffsetDateTime(), dia.plusDays(1).atStartOfDay(zona).toOffsetDateTime());
         List<Viagem> viagens = lidas.valor().stream()
                 .sorted(Comparator.comparing(ViagemDto::partida, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(v -> new Viagem(noFuso(v.partida(), zona), noFuso(v.chegada(), zona), v.duracaoSegundos(),
