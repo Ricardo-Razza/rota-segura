@@ -248,7 +248,9 @@ class PainelEndpointsTest {
                 .andExpect(jsonPath("$.aluno.id").value(101))
                 .andExpect(jsonPath("$.aluno.iniciais").value("AF"))
                 .andExpect(jsonPath("$.aluno.escolaId").value(50))
-                .andExpect(jsonPath("$.situacaoResponsaveis.pronto").value(false))
+                // Sem a lista de responsáveis no cadastro, a ficha mostra nenhum (não há mais índice para esperar).
+                .andExpect(jsonPath("$.situacaoResponsaveis.pronto").value(true))
+                .andExpect(jsonPath("$.responsaveis", hasSize(0)))
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(corpo).doesNotContain("cpf").doesNotContain("000.000.000-00");
