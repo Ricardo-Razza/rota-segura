@@ -9,7 +9,6 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.client.RestClient;
 
@@ -52,7 +51,7 @@ class ArquiteturaTest {
 
     /** Adaptador de fonte de dados: classe que implementa uma interface {@code FonteDe...} (PoC ou CORE). */
     private static final DescribedPredicate<JavaClass> ADAPTADOR_DE_FONTE =
-            new DescribedPredicate<>("adaptadores de fonte de dados (PoC ou CORE)") {
+            new DescribedPredicate<>("adaptadores de fonte de dados") {
                 @Override
                 public boolean test(JavaClass c) {
                     return !c.isInterface() && c.getAllRawInterfaces().stream()
@@ -60,18 +59,11 @@ class ArquiteturaTest {
                 }
             };
 
-    /** Serviços só conhecem a interface da fonte; trocar PoC por CORE não mexe neles. */
+    /** Serviços só conhecem a interface da fonte; trocar a fonte não mexe neles. */
     @ArchTest
     static final ArchRule application_usa_so_a_interface_da_fonte = noClasses()
             .that().resideInAPackage("br.com.ltgescolar..application..")
             .should().dependOnClassesThat(ADAPTADOR_DE_FONTE);
-
-    /** Cada adaptador é escolhido por ltgescolar.fonte.<feature>; sem isso, PoC e CORE subiriam juntos. */
-    @ArchTest
-    static final ArchRule adaptador_de_fonte_escolhido_por_configuracao = classes()
-            .that(ADAPTADOR_DE_FONTE)
-            .should().beAnnotatedWith(ConditionalOnProperty.class)
-            .andShould().resideInAPackage("br.com.ltgescolar..integration..");
 
     @ArchTest
     static final ArchRule dtos_sao_records = classes()

@@ -1,11 +1,11 @@
 package br.com.ltgescolar.dashboard.application;
 
 import br.com.ltgescolar.alertas.application.CicloDeOperacao;
-import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.jornada.application.JornadaService;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
+import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.shared.application.CentralDeEventos;
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,15 +22,15 @@ public class IndicadoresAoVivo {
 
     private static final Logger LOG = LoggerFactory.getLogger(IndicadoresAoVivo.class);
 
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
     private final IndicadoresDoCore indicadores;
     private final JornadaService jornadas;
     private final CentralDeEventos eventos;
     private IndicadoresDiaCoreDto ultimo;
 
-    public IndicadoresAoVivo(FontesDeDadosProperties fontes, IndicadoresDoCore indicadores, JornadaService jornadas,
+    public IndicadoresAoVivo(FonteDePresenca fontePresenca, IndicadoresDoCore indicadores, JornadaService jornadas,
                              CentralDeEventos eventos) {
-        this.fontes = fontes;
+        this.fontePresenca = fontePresenca;
         this.indicadores = indicadores;
         this.jornadas = jornadas;
         this.eventos = eventos;
@@ -38,7 +38,7 @@ public class IndicadoresAoVivo {
 
     @Scheduled(initialDelayString = "PT20S", fixedDelayString = "${ltgescolar.dashboard.intervalo-core:60s}")
     public void verificar() {
-        if (fontes.presencaDisponivel()) {
+        if (fontePresenca.disponivel()) {
             return;
         }
         try {

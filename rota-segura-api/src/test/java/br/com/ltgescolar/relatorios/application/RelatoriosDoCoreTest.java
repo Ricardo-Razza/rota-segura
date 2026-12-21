@@ -19,6 +19,7 @@ import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
+import br.com.ltgescolar.presenca.integration.PresencaAguardandoCore;
 import br.com.ltgescolar.relatorios.application.RelatoriosService.Pedido;
 import br.com.ltgescolar.relatorios.domain.Tabela;
 import br.com.ltgescolar.relatorios.domain.TipoRelatorio;
@@ -28,8 +29,6 @@ import br.com.ltgescolar.shared.integration.core.dominio.DominiosDoCore;
 import br.com.ltgescolar.shared.integration.core.dominio.PendenciasDeDominioCore;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.RefCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.Fonte;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.ltgescolar.veiculos.integration.FonteDeVeiculos;
 import java.time.Clock;
 import java.time.Duration;
@@ -63,7 +62,7 @@ class RelatoriosDoCoreTest {
         when(escopo.atual()).thenReturn(new Escopo(1L, Perfil.ADMIN, Set.of(), Set.of()));
         service = new RelatoriosService(jornadas, visao, mock(CalendarioLetivo.class), mock(FonteDeVeiculos.class),
                 escopo, mock(AuditoriaService.class),
-                new FontesDeDadosProperties(Fonte.CORE, Fonte.CORE, Fonte.CORE, Fonte.CORE, false), indicadores,
+                new PresencaAguardandoCore(), indicadores,
                 new DominiosDoCore(pendencias), catalogo, 75);
     }
 

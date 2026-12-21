@@ -1,6 +1,6 @@
 package br.com.ltgescolar.sistema.application;
 
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import org.springframework.stereotype.Service;
 
 /** O que o painel consegue mostrar agora, para o front trocar o card por um aviso quando faltar a fonte. */
@@ -11,13 +11,13 @@ public class RecursosDoPainel {
     public record Recursos(boolean presenca) {
     }
 
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
 
-    public RecursosDoPainel(FontesDeDadosProperties fontes) {
-        this.fontes = fontes;
+    public RecursosDoPainel(FonteDePresenca fontePresenca) {
+        this.fontePresenca = fontePresenca;
     }
 
     public Recursos atuais() {
-        return new Recursos(fontes.presencaDisponivel());
+        return new Recursos(fontePresenca.disponivel());
     }
 }

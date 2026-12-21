@@ -20,7 +20,7 @@ auditoria, agendamentos) fica no banco próprio.
 ### Com Docker (tudo junto)
 
 ```bash
-cp .env.example .env        # preencha ROTA_JWT_SECRET, ROTA_DB_SENHA, ROTA_API_BASE_URL, ROTA_ADMIN_*
+cp .env.example .env        # preencha ROTA_JWT_SECRET, ROTA_DB_SENHA, ROTA_CORE_*, ROTA_ADMIN_*
 docker compose up --build
 ```
 
@@ -57,8 +57,7 @@ Todas estão comentadas em [`.env.example`](.env.example). Nenhuma chave fica no
 
 | Variável | Obrigatória | Uso |
 | --- | --- | --- |
-| `ROTA_API_BASE_URL` | sim | URL da API externa (somente GET) |
-| `ROTA_API_AUTHORIZATION` | não | Valor do cabeçalho `Authorization` da API externa |
+| `ROTA_CORE_BASE_URL` | sim | Raiz da API v1 do CORE, terminando em `/api/v1` (de onde vêm todos os dados) |
 | `ROTA_DB_URL` / `ROTA_DB_USUARIO` / `ROTA_DB_SENHA` | sim | Banco próprio do painel (MySQL 8.4; ex.: `jdbc:mysql://localhost:3306/rota_segura`). Datas gravadas em UTC |
 | `ROTA_JWT_SECRET` | sim | Segredo do JWT (≥ 32 caracteres aleatórios) |
 | `ROTA_ADMIN_LOGIN` / `ROTA_ADMIN_SENHA` | 1ª subida | Administrador inicial |
@@ -69,8 +68,6 @@ Todas estão comentadas em [`.env.example`](.env.example). Nenhuma chave fica no
 | `ROTA_RASTREAMENTO_HABILITADO` | não | Liga o GPS ao vivo dos veículos (padrão `true`) |
 | `ROTA_RASTREAMENTO_INTERVALO` | não | Intervalo entre consultas ao rastreador (padrão `5s`) |
 | `ROTA_RASTREAMENTO_RETENCAO` | não | Por quanto tempo o trajeto dos ônibus fica no banco antes de ser apagado (padrão `90d`) |
-| `ROTA_API_REVALIDACAO_COMPLETA` | não | De quanto em quanto tempo as páginas antigas da presença são relidas por inteiro; nos outros ciclos só as últimas páginas são lidas (padrão `30m`) |
-| `ROTA_INDICE_RESPONSAVEIS` | não | Liga o índice aluno → responsáveis em segundo plano |
 | `ROTA_SWAGGER_HABILITADO` | não | Swagger UI do painel (`/swagger-ui.html`) |
 | `SPRING_MAIL_*` | não | SMTP dos relatórios semanais; sem host, o envio é ignorado |
 

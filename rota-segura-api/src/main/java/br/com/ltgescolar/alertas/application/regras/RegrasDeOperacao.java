@@ -1,6 +1,5 @@
 package br.com.ltgescolar.alertas.application.regras;
 
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.ltgescolar.alertas.application.AlertasProperties.Janela;
 import br.com.ltgescolar.alertas.application.ContextoAvaliacao;
 import br.com.ltgescolar.alertas.application.RegraAlerta;
@@ -11,10 +10,11 @@ import br.com.ltgescolar.dispositivos.application.SaudeLeitoresService.SaudeLeit
 import br.com.ltgescolar.dispositivos.application.SaudeLeitoresService.TipoUso;
 import br.com.ltgescolar.dispositivos.integration.DispositivoFacialDto;
 import br.com.ltgescolar.jornada.domain.Severidade;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.shared.integration.Conversoes;
 import br.com.ltgescolar.veiculos.application.RastreamentoProperties;
-import br.com.ltgescolar.veiculos.application.RastreamentoService;
 import br.com.ltgescolar.veiculos.application.RastreamentoService.RastreioVeiculo;
+import br.com.ltgescolar.veiculos.application.RastreamentoService;
 import br.com.ltgescolar.veiculos.application.StatusVeiculosService.StatusVeiculo;
 import br.com.ltgescolar.veiculos.domain.FaixaOcupacao;
 import java.time.Duration;
@@ -63,16 +63,16 @@ public final class RegrasDeOperacao {
     @Component
     public static class LeitorSemLeitura implements RegraAlerta {
 
-        private final FontesDeDadosProperties fontes;
+        private final FonteDePresenca fontePresenca;
 
-        public LeitorSemLeitura(FontesDeDadosProperties fontes) {
-            this.fontes = fontes;
+        public LeitorSemLeitura(FonteDePresenca fontePresenca) {
+            this.fontePresenca = fontePresenca;
         }
 
         @Override
         public List<Ocorrencia> avaliar(ContextoAvaliacao ctx) {
             // Sem a presença, nenhum leitor tem leitura: alertaria todos sem motivo.
-            if (!fontes.presencaDisponivel() || !ctx.diaLetivo() || ctx.janelaDeRota().isEmpty()) {
+            if (!fontePresenca.disponivel() || !ctx.diaLetivo() || ctx.janelaDeRota().isEmpty()) {
                 return List.of();
             }
             Janela janela = ctx.janelaDeRota().get();

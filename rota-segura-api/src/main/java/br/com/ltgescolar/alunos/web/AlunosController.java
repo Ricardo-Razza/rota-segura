@@ -8,13 +8,9 @@ import br.com.ltgescolar.alunos.application.PendenciasCadastroService.Pendencias
 import br.com.ltgescolar.alunos.application.PendenciasCadastroService.TipoPendencia;
 import br.com.ltgescolar.alunos.application.PerfilAlunoService;
 import br.com.ltgescolar.alunos.application.PerfilAlunoService.PerfilAluno;
-import br.com.ltgescolar.alunos.application.SincronizacaoAlunosService;
-import br.com.ltgescolar.alunos.application.SincronizacaoAlunosService.ResultadoSincronizacao;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,24 +19,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Alunos: lista, busca por nome (POST), perfil auditado, sincronização e pendências de cadastro. */
+/** Alunos: lista, busca por nome (POST), perfil auditado e pendências de cadastro. */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Alunos")
 public class AlunosController {
 
-    private static final String PODE_SINCRONIZAR = "hasAnyRole('ADMIN','GESTAO','SECRETARIA')";
-
     private final AlunosService alunos;
     private final PerfilAlunoService perfis;
-    private final SincronizacaoAlunosService sincronizacao;
     private final PendenciasCadastroService pendencias;
 
-    public AlunosController(AlunosService alunos, PerfilAlunoService perfis,
-                            SincronizacaoAlunosService sincronizacao, PendenciasCadastroService pendencias) {
+    public AlunosController(AlunosService alunos, PerfilAlunoService perfis, PendenciasCadastroService pendencias) {
         this.alunos = alunos;
         this.perfis = perfis;
-        this.sincronizacao = sincronizacao;
         this.pendencias = pendencias;
     }
 
@@ -62,22 +53,6 @@ public class AlunosController {
     @Operation(summary = "Perfil do aluno (acesso auditado). Sem CPF nem endereço; foto só por link temporário.")
     PerfilAluno perfil(@PathVariable long id) {
         return perfis.perfil(id);
-    }
-
-    @PostMapping("/alunos/sincronizar")
-    @PreAuthorize(PODE_SINCRONIZAR)
-    @Operation(summary = "Dispara a sincronização de alunos na API externa e registra quem disparou.")
-    ResultadoSincronizacao sincronizar() {
-        return sincronizacao.sincronizar();
-    }
-
-    @GetMapping("/alunos/sincronizacao/ultima")
-    @PreAuthorize(PODE_SINCRONIZAR)
-    @Operation(summary = "Resultado da última sincronização (204 se nunca rodou).")
-    ResponseEntity<ResultadoSincronizacao> ultimaSincronizacao() {
-        return sincronizacao.ultima()
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/cadastro/pendencias")

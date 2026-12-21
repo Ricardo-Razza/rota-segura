@@ -20,6 +20,7 @@ import br.com.ltgescolar.jornada.domain.EstadoJornada;
 import br.com.ltgescolar.presenca.application.PresencaService.FrequenciaDoDia;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore.Agrupar;
+import br.com.ltgescolar.presenca.integration.PresencaAguardandoCore;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaCoreDto;
@@ -28,8 +29,6 @@ import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto.C
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto.EscolaDia;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.RefCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.Fonte;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -59,7 +58,7 @@ class PresencaDoCoreTest {
         when(catalogo.doAno(any(), eq(2026))).thenReturn(List.of(aluno(1, 30L, "Pré I", 3L), aluno(2, 31L, "5º ano", 3L),
                 aluno(9, 40L, "5º ano", 4L)));
         service = new PresencaService(jornadas, mock(VisaoDoDiaService.class), calendario, escopo, catalogo,
-                new FontesDeDadosProperties(Fonte.CORE, Fonte.CORE, Fonte.CORE, Fonte.CORE, false), indicadores);
+                new PresencaAguardandoCore(), indicadores);
     }
 
     @Test

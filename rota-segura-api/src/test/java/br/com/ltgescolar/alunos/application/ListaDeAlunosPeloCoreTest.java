@@ -1,5 +1,6 @@
 package br.com.ltgescolar.alunos.application;
 
+import br.com.ltgescolar.presenca.integration.PresencaAguardandoCore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,8 +15,6 @@ import br.com.ltgescolar.auth.domain.Perfil;
 import br.com.ltgescolar.dashboard.application.DashboardProperties;
 import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
-import br.com.ltgescolar.shared.integration.fonte.Fonte;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -36,7 +35,7 @@ class ListaDeAlunosPeloCoreTest {
         EscopoService escopo = mock(EscopoService.class);
         when(escopo.atual()).thenReturn(new Escopo(1L, Perfil.ADMIN, Set.of(), Set.of()));
         var service = new AlunosService(jornadas, catalogo, escopo, mock(DashboardProperties.class),
-                new FontesDeDadosProperties(Fonte.CORE, Fonte.CORE, Fonte.CORE, Fonte.CORE, false));
+                new PresencaAguardandoCore());
 
         var lista = service.listar(FiltroAlunos.NENHUM, null, null, null);
 

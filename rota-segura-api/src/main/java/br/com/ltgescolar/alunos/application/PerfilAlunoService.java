@@ -9,8 +9,6 @@ import br.com.ltgescolar.jornada.application.JornadasPainelService;
 import br.com.ltgescolar.jornada.application.LeiturasDaApi;
 import br.com.ltgescolar.jornada.application.LeiturasDaApi.Vinculo;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia;
-import br.com.ltgescolar.responsaveis.application.VinculosResponsaveisService;
-import br.com.ltgescolar.responsaveis.application.VinculosResponsaveisService.Indice;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,18 +26,16 @@ public class PerfilAlunoService {
     private final JornadaService jornadas;
     private final JornadasPainelService painel;
     private final LeiturasDaApi leiturasDaApi;
-    private final VinculosResponsaveisService responsaveis;
     private final AuditoriaService auditoria;
 
     public PerfilAlunoService(FonteDeAlunos alunos, CatalogoAlunosService catalogo, JornadaService jornadas,
                               JornadasPainelService painel, LeiturasDaApi leiturasDaApi,
-                              VinculosResponsaveisService responsaveis, AuditoriaService auditoria) {
+                              AuditoriaService auditoria) {
         this.alunos = alunos;
         this.catalogo = catalogo;
         this.jornadas = jornadas;
         this.painel = painel;
         this.leiturasDaApi = leiturasDaApi;
-        this.responsaveis = responsaveis;
         this.auditoria = auditoria;
     }
 
@@ -53,20 +49,11 @@ public class PerfilAlunoService {
         AlunoResumo resumo = catalogo.resumir(alunoId, cadastro.valor(), hoje.getYear(), vinculo);
         JornadaDoDia jornadaHoje = painel.deHoje(alunoId).orElse(null);
 
-        List<ResponsavelDoAluno> doAluno;
-        SituacaoResponsaveis situacao;
-        if (cadastro.valor().responsaveis() != null) {
-            // O detalhe do CORE já traz os vínculos: não depende do índice.
-            doAluno = cadastro.valor().responsaveis().stream()
-                    .map(r -> new ResponsavelDoAluno(r.id(), r.nome(), null, false)).toList();
-            situacao = new SituacaoResponsaveis(true, true);
-        } else {
-            Indice indice = responsaveis.atual();
-            doAluno = indice.doAluno(alunoId).stream()
-                    .map(r -> new ResponsavelDoAluno(r.id(), r.nome(), null, false))
-                    .toList();
-            situacao = new SituacaoResponsaveis(indice.pronto(), indice.completo());
-        }
+        // O detalhe do CORE traz os vínculos; sem a lista, o cadastro não tem responsável.
+        List<ResponsavelDoAluno> doAluno = cadastro.valor().responsaveis() == null ? List.of()
+                : cadastro.valor().responsaveis().stream()
+                        .map(r -> new ResponsavelDoAluno(r.id(), r.nome(), null, false)).toList();
+        SituacaoResponsaveis situacao = new SituacaoResponsaveis(true, true);
         return new PerfilAluno(resumo, jornadaHoje, doAluno, situacao, linkDaFoto(cadastro.valor().imagem()),
                 cadastro.desatualizado());
     }

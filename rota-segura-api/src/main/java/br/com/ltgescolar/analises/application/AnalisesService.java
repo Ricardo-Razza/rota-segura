@@ -13,23 +13,22 @@ import br.com.ltgescolar.auth.domain.Perfil;
 import br.com.ltgescolar.dashboard.application.DashboardProperties;
 import br.com.ltgescolar.dashboard.domain.FaixaFrequencia;
 import br.com.ltgescolar.jornada.application.JornadaProperties;
-import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
+import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.domain.Leitor;
 import br.com.ltgescolar.jornada.domain.Leitura;
 import br.com.ltgescolar.jornada.domain.Severidade;
 import br.com.ltgescolar.jornada.domain.TipoLeitor;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
-import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore.Agrupar;
-import br.com.ltgescolar.responsaveis.application.VinculosResponsaveisService;
+import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.shared.application.Periodo;
 import br.com.ltgescolar.shared.erro.RequisicaoInvalidaException;
 import br.com.ltgescolar.shared.integration.Conversoes;
 import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
-import br.com.ltgescolar.veiculos.integration.VeiculoDto;
 import br.com.ltgescolar.veiculos.integration.FonteDeVeiculos;
+import br.com.ltgescolar.veiculos.integration.VeiculoDto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
@@ -57,7 +56,7 @@ import org.springframework.stereotype.Service;
  * Análises de crescimento e tendência (frequência, matrículas e cadastro, frota e alertas).
  * Usa só os dados já carregados (GET da API externa, em cache) e o banco próprio (alertas).
  * Cada cálculo percorre as leituras uma vez, mesmo para um ano inteiro.
- * Com {@code ltgescolar.fonte.presenca: core}, a frequência usa as contagens do CORE ({@link IndicadoresDoCore}).
+ * Sem as leituras ({@link FonteDePresenca#disponivel()}), a frequência usa as contagens do CORE ({@link IndicadoresDoCore}).
  */
 @Service
 public class AnalisesService {
@@ -80,29 +79,27 @@ public class AnalisesService {
     private final JornadaService jornadas;
     private final CatalogoAlunosService catalogo;
     private final CalendarioLetivo calendario;
-    private final VinculosResponsaveisService responsaveis;
     private final FonteDeVeiculos veiculos;
     private final AlertaRepository alertas;
     private final EscopoService escopo;
     private final DashboardProperties etapas;
     private final JornadaProperties regras;
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
     private final IndicadoresDoCore indicadores;
 
     public AnalisesService(JornadaService jornadas, CatalogoAlunosService catalogo, CalendarioLetivo calendario,
-                           VinculosResponsaveisService responsaveis, FonteDeVeiculos veiculos,
+                           FonteDeVeiculos veiculos,
                            AlertaRepository alertas, EscopoService escopo, DashboardProperties etapas,
-                           JornadaProperties regras, FontesDeDadosProperties fontes, IndicadoresDoCore indicadores) {
+                           JornadaProperties regras, FonteDePresenca fontePresenca, IndicadoresDoCore indicadores) {
         this.jornadas = jornadas;
         this.catalogo = catalogo;
         this.calendario = calendario;
-        this.responsaveis = responsaveis;
         this.veiculos = veiculos;
         this.alertas = alertas;
         this.escopo = escopo;
         this.etapas = etapas;
         this.regras = regras;
-        this.fontes = fontes;
+        this.fontePresenca = fontePresenca;
         this.indicadores = indicadores;
     }
 
@@ -123,7 +120,7 @@ public class AnalisesService {
                 new Indicador(media, mediaRef, diferenca(media, mediaRef)),
                 atual.diasLetivos, atual.alunosAvaliados,
                 // O CORE ainda não soma a frequência por aluno: sem as leituras, a contagem de risco fica indisponível.
-                !fontes.presencaDisponivel() ? null
+                !fontePresenca.disponivel() ? null
                         : contagem(atual.abaixoDoLimite, ref == null ? null : ref.abaixoDoLimite),
                 LIMITE_RISCO,
                 pontos(recorte.grupos(), atual.serie),
@@ -141,7 +138,7 @@ public class AnalisesService {
 
     private Frequencias frequencias(Contexto c, FiltroAnalise filtro, int ano, Periodo periodo, Recorte recorte) {
         List<AlunoResumo> alunos = alunos(c, filtro, ano);
-        return fontes.presencaDisponivel() ? frequencias(c, alunos, periodo, recorte)
+        return fontePresenca.disponivel() ? frequencias(c, alunos, periodo, recorte)
                 : frequenciasDoCore(c, filtro, alunos, periodo, recorte);
     }
 
@@ -403,14 +400,6 @@ public class AnalisesService {
                 percentual(comBiometria, comBiometriaInformada), comBiometriaInformada > 0));
         lista.add(new Cobertura("VEICULO", "Com veículo no cadastro", comVeiculo, alunos.size(),
                 percentual(comVeiculo, alunos.size()), true));
-        VinculosResponsaveisService.Indice indice = responsaveis.atual();
-        if (indice.confiavel()) {
-            long comResponsavel = alunos.stream().filter(a -> !indice.doAluno(a.id()).isEmpty()).count();
-            lista.add(new Cobertura("RESPONSAVEL", "Com responsável vinculado", comResponsavel, alunos.size(),
-                    percentual(comResponsavel, alunos.size()), true));
-        } else {
-            lista.add(new Cobertura("RESPONSAVEL", "Com responsável vinculado", 0, 0, null, false));
-        }
         return lista;
     }
 

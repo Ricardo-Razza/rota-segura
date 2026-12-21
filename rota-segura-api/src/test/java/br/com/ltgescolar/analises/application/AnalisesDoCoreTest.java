@@ -26,12 +26,10 @@ import br.com.ltgescolar.jornada.application.JornadaService.Base;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore.Agrupar;
-import br.com.ltgescolar.responsaveis.application.VinculosResponsaveisService;
+import br.com.ltgescolar.presenca.integration.PresencaAguardandoCore;
 import br.com.ltgescolar.shared.erro.RequisicaoInvalidaException;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.Fonte;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.ltgescolar.veiculos.integration.FonteDeVeiculos;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -65,10 +63,10 @@ class AnalisesDoCoreTest {
                 aluno(3, 31L, "5º ano", "Vespertino", 3L), aluno(4, 40L, "5º ano", "Matutino", 4L)));
         when(indicadores.frequencia(any(), any(), any(), any(), any())).thenReturn(cache(List.of()));
         service = new AnalisesService(jornadas, catalogo, mock(CalendarioLetivo.class),
-                mock(VinculosResponsaveisService.class), mock(FonteDeVeiculos.class), mock(AlertaRepository.class), escopo,
+                mock(FonteDeVeiculos.class), mock(AlertaRepository.class), escopo,
                 new DashboardProperties(Map.of("Infantil", List.of("Pré I"), "Fundamental", List.of("5º ano"))),
                 mock(JornadaProperties.class),
-                new FontesDeDadosProperties(Fonte.CORE, Fonte.CORE, Fonte.CORE, Fonte.CORE, false), indicadores);
+                new PresencaAguardandoCore(), indicadores);
     }
 
     @Test

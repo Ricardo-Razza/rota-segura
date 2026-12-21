@@ -20,6 +20,7 @@ import br.com.ltgescolar.jornada.domain.EstadoJornada;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
+import br.com.ltgescolar.presenca.integration.PresencaAguardandoCore;
 import br.com.ltgescolar.shared.erro.AcessoNegadoException;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
@@ -27,8 +28,6 @@ import br.com.ltgescolar.shared.integration.core.dominio.DominiosDoCore;
 import br.com.ltgescolar.shared.integration.core.dominio.PendenciasDeDominioCore;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.RefCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.Fonte;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -55,8 +54,7 @@ class JornadasDoAlunoPeloCoreTest {
         when(catalogo.doAno(any(), anyInt())).thenReturn(List.of(aluno(1, 30L, 3L), aluno(2, null, null)));
         when(escopo.atual()).thenReturn(new Escopo(1L, Perfil.ADMIN, Set.of(), Set.of()));
         service = new JornadasPainelService(jornadas, mock(VisaoDoDiaService.class), leituras, escopo,
-                mock(CalendarioLetivo.class), new FontesDeDadosProperties(Fonte.CORE, Fonte.CORE, Fonte.CORE,
-                Fonte.CORE, false), indicadores, new DominiosDoCore(new PendenciasDeDominioCore(Clock.systemUTC())),
+                mock(CalendarioLetivo.class), new PresencaAguardandoCore(), indicadores, new DominiosDoCore(new PendenciasDeDominioCore(Clock.systemUTC())),
                 catalogo);
     }
 
@@ -114,7 +112,7 @@ class JornadasDoAlunoPeloCoreTest {
     }
 
     @Test
-    void diretorAbreAFichaPelaEscolaDaMatriculaSemUsarLeiturasDaPoc() {
+    void diretorAbreAFichaPelaEscolaDaMatriculaSemLeituras() {
         when(escopo.atual()).thenReturn(new Escopo(1L, Perfil.DIRETOR, Set.of(3L), Set.of()));
 
         service.exigirAlunoNoEscopo(1);

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 /**
  * Frequência da API v1 do CORE ({@code /indicadores/dia}, {@code /indicadores/frequencia} e {@code /frequencia}). O
  * CORE responde no escopo do token de quem pede; o cache do {@link ClienteCore} é por token e caminho. Usado pelo
- * dashboard e pela presença quando ela vem do CORE ({@code ltgescolar.fonte.presenca: core}).
+ * dashboard, pela presença, pelas análises e pelos relatórios enquanto não há as leituras.
  */
 @Component
 public class IndicadoresDoCore {

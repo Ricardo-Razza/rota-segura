@@ -2,6 +2,7 @@ package br.com.ltgescolar.shared.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ltgescolar.shared.integration.core.RecursoCore;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -49,13 +50,13 @@ class ChamadaResilienteTest {
     void cacheVencidoRespondeNaHoraComOValorAnteriorEAtualizaEmSegundoPlano() throws Exception {
         AtomicInteger versao = new AtomicInteger();
         CountDownLatch liberar = new CountDownLatch(1);
-        var primeira = chamada.comCache(Recurso.ALUNOS, "k", () -> "v" + versao.incrementAndGet());
+        var primeira = chamada.comCache(RecursoCore.ALUNOS, "k", () -> "v" + versao.incrementAndGet());
         assertThat(primeira.valor()).isEqualTo("v1");
 
         Thread.sleep(TTL.toMillis() * 2);
         // A atualização fica presa até liberar: a resposta não pode esperar por ela.
         long inicio = System.nanoTime();
-        var vencida = chamada.comCache(Recurso.ALUNOS, "k", () -> {
+        var vencida = chamada.comCache(RecursoCore.ALUNOS, "k", () -> {
             aguardar(liberar);
             return "v" + versao.incrementAndGet();
         });
@@ -69,7 +70,7 @@ class ChamadaResilienteTest {
         Object atual = vencida.valor();
         while (!"v2".equals(atual) && System.currentTimeMillis() < limite) {
             Thread.sleep(20);
-            atual = chamada.comCache(Recurso.ALUNOS, "k", () -> "nao-deveria-buscar").valor();
+            atual = chamada.comCache(RecursoCore.ALUNOS, "k", () -> "nao-deveria-buscar").valor();
         }
         assertThat(atual).isEqualTo("v2");
     }
@@ -80,7 +81,7 @@ class ChamadaResilienteTest {
         CountDownLatch todosChegaram = new CountDownLatch(1);
         Future<?>[] pedidos = new Future<?>[4];
         for (int i = 0; i < pedidos.length; i++) {
-            pedidos[i] = threads.submit(() -> chamada.comCache(Recurso.PRESENCA, "todas", () -> {
+            pedidos[i] = threads.submit(() -> chamada.comCache(RecursoCore.FREQUENCIA, "todas", () -> {
                 buscas.incrementAndGet();
                 aguardar(todosChegaram);
                 return "dados";
@@ -96,9 +97,9 @@ class ChamadaResilienteTest {
 
     @Test
     void depoisDeInvalidarBuscaDeNovoNaHora() {
-        chamada.comCache(Recurso.ALUNOS, "k", () -> "antigo");
-        chamada.invalidarRecentes(Recurso.ALUNOS);
-        assertThat(chamada.comCache(Recurso.ALUNOS, "k", () -> "novo").valor()).isEqualTo("novo");
+        chamada.comCache(RecursoCore.ALUNOS, "k", () -> "antigo");
+        chamada.invalidarRecentes(RecursoCore.ALUNOS);
+        assertThat(chamada.comCache(RecursoCore.ALUNOS, "k", () -> "novo").valor()).isEqualTo("novo");
     }
 
     private static void aguardar(CountDownLatch latch) {

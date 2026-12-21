@@ -26,7 +26,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 /**
- * Envolve as chamadas às APIs externas (PoC e CORE) com retry, circuit breaker e cache.
+ * Envolve as chamadas às APIs externas (o CORE) com retry, circuit breaker e cache.
  * Quando a API falha, devolve o último valor bom marcado como desatualizado.
  */
 @Component
@@ -40,7 +40,7 @@ public class ChamadaResiliente {
     private final Clock clock;
     private final MeterRegistry metricas;
     private final CacheProperties cache;
-    /** Por nome do recurso; criados na primeira chamada (PoC e CORE compartilham esta classe). */
+    /** Por nome do recurso; criados na primeira chamada . */
     private final Map<String, Cache<String, ResultadoCache<?>>> recentes = new ConcurrentHashMap<>();
     /** Valores já vencidos que ainda podem ser servidos enquanto a atualização roda em segundo plano. */
     private final Map<String, Cache<String, ResultadoCache<?>>> revalidaveis = new ConcurrentHashMap<>();

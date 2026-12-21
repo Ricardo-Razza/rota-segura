@@ -25,7 +25,6 @@ const TAMANHO = 200;
 
 const PENDENCIA: Record<TipoPendencia, string> = {
   SEM_BIOMETRIA: 'Sem biometria',
-  SEM_RESPONSAVEL: 'Sem responsável',
 };
 
 /** Alunos: lista com busca e rolagem virtual e pendências de cadastro. */
@@ -141,12 +140,6 @@ const PENDENCIA: Record<TipoPendencia, string> = {
           (tentarDeNovo)="pendencias.recarregar()"
         >
           @if (pendencias.dados(); as p) {
-            @if (!p.responsaveisAvaliados) {
-              <p class="rs-aviso">
-                "Sem responsável" não foi avaliado: o índice de responsáveis ainda não está
-                completo.
-              </p>
-            }
             <ul class="rs-lista">
               @for (item of p.alunos.itens; track item.aluno.id) {
                 <li>

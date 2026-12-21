@@ -413,13 +413,12 @@ export interface PerfilAluno {
   desatualizado: boolean;
 }
 
-export type TipoPendencia = 'SEM_BIOMETRIA' | 'SEM_RESPONSAVEL';
+export type TipoPendencia = 'SEM_BIOMETRIA';
 
 export interface Pendencias {
   anoLetivo: number;
   porTipo: Partial<Record<TipoPendencia, number>>;
   alunos: Pagina<{ aluno: AlunoResumo; pendencias: TipoPendencia[] }>;
-  responsaveisAvaliados: boolean;
   desatualizado: boolean;
   incompleto: boolean;
 }
@@ -525,7 +524,7 @@ export interface Comparativo {
 }
 
 export interface Cobertura {
-  chave: 'BIOMETRIA' | 'VEICULO' | 'RESPONSAVEL';
+  chave: 'BIOMETRIA' | 'VEICULO';
   rotulo: string;
   com: number;
   total: number;

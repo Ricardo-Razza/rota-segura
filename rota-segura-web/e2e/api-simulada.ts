@@ -130,14 +130,6 @@ function analise(aba: string): unknown {
           percentual: 81,
           disponivel: true,
         },
-        {
-          chave: 'RESPONSAVEL',
-          rotulo: 'Com responsável vinculado',
-          com: 0,
-          total: 0,
-          percentual: null,
-          disponivel: false,
-        },
       ],
       desatualizado: false,
       incompleto: false,
@@ -720,7 +712,6 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
         anoLetivo: ANO,
         porTipo: {},
         alunos: pagina([]),
-        responsaveisAvaliados: true,
         desatualizado: false,
         incompleto: false,
       });

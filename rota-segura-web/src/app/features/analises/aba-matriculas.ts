@@ -204,9 +204,7 @@ export class AbaMatriculas {
     return v === null || v === undefined ? '—' : v.toLocaleString('pt-BR');
   }
 
-  protected readonly coberturaPrincipal = computed(() =>
-    (this.dados.dados()?.cobertura ?? []).filter((c) => c.chave !== 'RESPONSAVEL'),
-  );
+  protected readonly coberturaPrincipal = computed(() => this.dados.dados()?.cobertura ?? []);
   protected readonly porAno = computed(() => barrasMatriculas(this.dados.dados()!));
   protected readonly porAnoEscolar = computed(() =>
     barrasComparativo(this.dados.dados()!.porAnoEscolar, this.dados.dados()!.anoLetivo),

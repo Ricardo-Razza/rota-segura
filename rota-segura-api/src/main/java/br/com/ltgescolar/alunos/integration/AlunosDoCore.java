@@ -1,6 +1,5 @@
 package br.com.ltgescolar.alunos.integration;
 
-import br.com.ltgescolar.shared.erro.RequisicaoInvalidaException;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.shared.integration.core.ClienteCore;
@@ -15,17 +14,14 @@ import br.com.ltgescolar.shared.integration.core.recurso.TurmaCoreDto;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 
 /**
- * Alunos na API v1 do CORE ({@code GET /alunos}, {@code GET /alunos/{id}}), usada com
- * {@code ltgescolar.fonte.alunos=core}. Converte para o formato do painel ({@link AlunoDto}); campos que só a PoC
+ * Alunos na API v1 do CORE ({@code GET /alunos}, {@code GET /alunos/{id}}). Converte para o formato do painel ({@link AlunoDto}); campos que só a PoC
  * tem ({@code endereco_informado_id}, {@code tipo_status_id}) ficam nulos.
  */
 @Component
-@ConditionalOnProperty(prefix = "ltgescolar.fonte", name = "alunos", havingValue = "core")
 public class AlunosDoCore implements FonteDeAlunos {
 
     static final String CAMINHO = "/alunos";
@@ -59,12 +55,6 @@ public class AlunosDoCore implements FonteDeAlunos {
         ResultadoCache<AlunoCoreDto> r = core.porIdNaHora(RecursoCore.ALUNOS, CAMINHO, id, UM);
         return new ResultadoCache<>(paraPainel(r.valor(), r.desatualizado() ? null : r.valor().fotoUrl()), r.obtidoEm(),
                 r.desatualizado());
-    }
-
-    /** O CORE é a fonte oficial do cadastro: não há o que sincronizar. */
-    @Override
-    public int sincronizar() {
-        throw new RequisicaoInvalidaException("Os alunos já ficam sempre atualizados: não é preciso sincronizar.", "sincronizacao_indisponivel");
     }
 
     private AlunoDto paraPainel(AlunoCoreDto a, String foto) {

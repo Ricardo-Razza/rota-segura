@@ -7,14 +7,15 @@ import br.com.ltgescolar.auth.application.AuditoriaService;
 import br.com.ltgescolar.auth.application.EscopoService;
 import br.com.ltgescolar.auth.domain.AcaoAuditoria;
 import br.com.ltgescolar.auth.domain.Escopo;
-import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
-import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
+import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService.Linha;
+import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
 import br.com.ltgescolar.jornada.domain.EstadoJornada;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia;
 import br.com.ltgescolar.jornada.domain.TipoDivergencia;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.relatorios.domain.EscritorCsv;
 import br.com.ltgescolar.relatorios.domain.Tabela;
@@ -25,9 +26,8 @@ import br.com.ltgescolar.shared.integration.Conversoes;
 import br.com.ltgescolar.shared.integration.core.dominio.DominiosDoCore;
 import br.com.ltgescolar.shared.integration.core.dominio.SituacaoPresencaCore;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
-import br.com.ltgescolar.veiculos.integration.VeiculoDto;
 import br.com.ltgescolar.veiculos.integration.FonteDeVeiculos;
+import br.com.ltgescolar.veiculos.integration.VeiculoDto;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -54,7 +54,7 @@ import org.springframework.stereotype.Service;
  * Relatórios de frequência e de veículos, com prévia e exportação (CSV e PDF). Toda exportação é auditada.
  * Período padrão: últimos 7 dias; máximo de 92 dias. Só dias letivos até hoje entram no cálculo.
  * <p>
- * Com {@code ltgescolar.fonte.presenca: core}, a frequência por aluno é somada pelo painel a partir das linhas diárias
+ * Sem as leituras ({@link FonteDePresenca#disponivel()}), a frequência por aluno é somada pelo painel a partir das linhas diárias
  * do CORE ({@code GET /frequencia}), com a mesma regra da taxa do CORE, até o CORE entregar a frequência oficial por
  * aluno. O título do relatório avisa isso.
  */
@@ -71,7 +71,7 @@ public class RelatoriosService {
     private final FonteDeVeiculos veiculos;
     private final EscopoService escopo;
     private final AuditoriaService auditoria;
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
     private final IndicadoresDoCore indicadores;
     private final DominiosDoCore dominios;
     private final CatalogoAlunosService catalogo;
@@ -79,7 +79,7 @@ public class RelatoriosService {
 
     public RelatoriosService(JornadaService jornadas, VisaoDoDiaService visao, CalendarioLetivo calendario,
                              FonteDeVeiculos veiculos, EscopoService escopo, AuditoriaService auditoria,
-                             FontesDeDadosProperties fontes, IndicadoresDoCore indicadores, DominiosDoCore dominios,
+                             FonteDePresenca fontePresenca, IndicadoresDoCore indicadores, DominiosDoCore dominios,
                              CatalogoAlunosService catalogo,
                              @Value("${ltgescolar.relatorios.frequencia-minima:75}") int frequenciaMinima) {
         this.jornadas = jornadas;
@@ -88,7 +88,7 @@ public class RelatoriosService {
         this.veiculos = veiculos;
         this.escopo = escopo;
         this.auditoria = auditoria;
-        this.fontes = fontes;
+        this.fontePresenca = fontePresenca;
         this.indicadores = indicadores;
         this.dominios = dominios;
         this.catalogo = catalogo;
@@ -107,7 +107,7 @@ public class RelatoriosService {
         }
         Escopo atual = escopo.atual();
         Periodo periodo = periodo(pedido);
-        if (pedido.tipo() == TipoRelatorio.FREQUENCIA && !fontes.presencaDisponivel()) {
+        if (pedido.tipo() == TipoRelatorio.FREQUENCIA && !fontePresenca.disponivel()) {
             return frequenciaDoCore(pedido, periodo, atual);
         }
         Base base = jornadas.carregarBase();

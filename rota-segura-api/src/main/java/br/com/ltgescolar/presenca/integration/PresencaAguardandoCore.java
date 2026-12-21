@@ -5,18 +5,21 @@ import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Presença com {@code ltgescolar.fonte.presenca=core}: a API v1 do CORE ainda não tem as leituras (Etapa 5,
+ * Presença enquanto a API v1 do CORE não devolve as leituras (Etapa 5,
  * ROTAS-23). Devolve nenhuma leitura, para as telas de cadastro (alunos, escolas, frota, leitores) funcionarem
  * com os dados do CORE; o que depende de presença mostra o aviso de "presença ainda não disponível"
  * ({@code GET /api/v1/sistema/recursos}). Sai quando o endpoint de presença do CORE existir.
  */
 @Component
-@ConditionalOnProperty(prefix = "ltgescolar.fonte", name = "presenca", havingValue = "core")
 public class PresencaAguardandoCore implements FonteDePresenca {
+
+    @Override
+    public boolean disponivel() {
+        return false;
+    }
 
     @Override
     public ResultadoCache<ColecaoPaginada<PresencaDto>> listarTodas() {
