@@ -3,9 +3,6 @@ package br.com.ltgescolar.alunos.web;
 import br.com.ltgescolar.alunos.application.AlunosService;
 import br.com.ltgescolar.alunos.application.AlunosService.ListaDeAlunos;
 import br.com.ltgescolar.alunos.application.FiltroAlunos;
-import br.com.ltgescolar.alunos.application.PendenciasCadastroService;
-import br.com.ltgescolar.alunos.application.PendenciasCadastroService.Pendencias;
-import br.com.ltgescolar.alunos.application.PendenciasCadastroService.TipoPendencia;
 import br.com.ltgescolar.alunos.application.PerfilAlunoService;
 import br.com.ltgescolar.alunos.application.PerfilAlunoService.PerfilAluno;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Alunos: lista, busca por nome (POST), perfil auditado e pendências de cadastro. */
+/** Alunos: lista, busca por nome (POST), perfil auditado. */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Alunos")
@@ -27,12 +24,10 @@ public class AlunosController {
 
     private final AlunosService alunos;
     private final PerfilAlunoService perfis;
-    private final PendenciasCadastroService pendencias;
 
-    public AlunosController(AlunosService alunos, PerfilAlunoService perfis, PendenciasCadastroService pendencias) {
+    public AlunosController(AlunosService alunos, PerfilAlunoService perfis) {
         this.alunos = alunos;
         this.perfis = perfis;
-        this.pendencias = pendencias;
     }
 
     @GetMapping("/alunos")
@@ -53,15 +48,6 @@ public class AlunosController {
     @Operation(summary = "Perfil do aluno (acesso auditado). Sem CPF nem endereço; foto só por link temporário.")
     PerfilAluno perfil(@PathVariable long id) {
         return perfis.perfil(id);
-    }
-
-    @GetMapping("/cadastro/pendencias")
-    @Operation(summary = "Alunos sem biometria ou sem responsável (este só com o índice de responsáveis completo).")
-    Pendencias pendencias(FiltroAlunos filtro,
-                          @RequestParam(required = false) TipoPendencia tipo,
-                          @RequestParam(required = false) Integer pagina,
-                          @RequestParam(required = false) Integer tamanho) {
-        return pendencias.listar(filtro, tipo, pagina, tamanho);
     }
 
     @GetMapping("/cadastro/opcoes-filtro")

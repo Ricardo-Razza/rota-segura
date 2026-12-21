@@ -276,15 +276,6 @@ class PainelEndpointsTest {
     }
 
     @Test
-    void pendenciasApontamSemBiometria() throws Exception {
-        mvc.perform(get("/api/v1/cadastro/pendencias").param("anoLetivo", anoAtual()).with(perfil("GESTAO")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.porTipo.SEM_BIOMETRIA").value(1))
-                .andExpect(jsonPath("$.porTipo.SEM_RESPONSAVEL").doesNotExist())
-                .andExpect(jsonPath("$.alunos.itens[*].aluno.id", contains(103)));
-    }
-
-    @Test
     void presencaNoPeriodoSoContaDiasLetivos() throws Exception {
         mvc.perform(get("/api/v1/presenca/periodo").param("dataInicio", "2026-03-09").param("dataFim", "2026-03-15")
                         .with(perfil("GESTAO")))

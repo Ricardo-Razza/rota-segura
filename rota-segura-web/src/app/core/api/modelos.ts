@@ -413,16 +413,6 @@ export interface PerfilAluno {
   desatualizado: boolean;
 }
 
-export type TipoPendencia = 'SEM_BIOMETRIA';
-
-export interface Pendencias {
-  anoLetivo: number;
-  porTipo: Partial<Record<TipoPendencia, number>>;
-  alunos: Pagina<{ aluno: AlunoResumo; pendencias: TipoPendencia[] }>;
-  desatualizado: boolean;
-  incompleto: boolean;
-}
-
 export interface OpcoesDeFiltro {
   anoLetivo: number;
   escolas: { id: number; nome: string }[];

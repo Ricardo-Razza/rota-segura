@@ -12,25 +12,19 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Observable, Subscription, debounceTime } from 'rxjs';
 import { carga } from '../../core/api/carga';
-import { AlunoComSituacao, ListaDeAlunos, TipoPendencia } from '../../core/api/modelos';
+import { AlunoComSituacao, ListaDeAlunos } from '../../core/api/modelos';
 import { PainelApi } from '../../core/api/painel-api.service';
 import { FiltrosStore } from '../../core/filtros/filtros.store';
 import { ChartCard } from '../../shared/ui/chart-card';
-import { FilterChips, OpcaoChip } from '../../shared/ui/filter-chips';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { JORNADA } from '../../shared/ui/tom';
 
-type Aba = 'lista' | 'pendencias';
 const TAMANHO = 200;
 
-const PENDENCIA: Record<TipoPendencia, string> = {
-  SEM_BIOMETRIA: 'Sem biometria',
-};
-
-/** Alunos: lista com busca e rolagem virtual e pendências de cadastro. */
+/** Alunos: lista com busca e rolagem virtual. */
 @Component({
   selector: 'rs-alunos',
-  imports: [ChartCard, StatusBadge, FilterChips, RouterLink, ScrollingModule],
+  imports: [ChartCard, StatusBadge, RouterLink, ScrollingModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rs-pagina">
@@ -38,127 +32,74 @@ const PENDENCIA: Record<TipoPendencia, string> = {
         <h1>Alunos</h1>
       </div>
 
-      <div class="rs-abas" role="tablist" aria-label="Seções">
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="aba() === 'lista'"
-          (click)="aba.set('lista')"
-        >
-          Lista
-        </button>
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="aba() === 'pendencias'"
-          (click)="aba.set('pendencias')"
-        >
-          Pendências de cadastro
-        </button>
+      <div class="rs-pagina__acoes">
+        <label>
+          <span class="rs-somente-leitor">Buscar por nome</span>
+          <input
+            class="rs-campo"
+            type="search"
+            placeholder="Buscar por nome (mín. 2 letras)"
+            [value]="termo()"
+            (input)="termo.set($any($event.target).value)"
+          />
+        </label>
+        <label>
+          <span class="rs-somente-leitor">Turno</span>
+          <select
+            class="rs-campo"
+            aria-label="Turno"
+            (change)="turno.set($any($event.target).value || null)"
+          >
+            <option value="">Todos os turnos</option>
+            @for (t of turnos(); track t) {
+              <option [value]="t" [selected]="turno() === t">{{ t }}</option>
+            }
+          </select>
+        </label>
+        <span class="rs-nota">{{ total() }} aluno(s)</span>
       </div>
 
-      @if (aba() === 'lista') {
-        <div class="rs-pagina__acoes">
-          <label>
-            <span class="rs-somente-leitor">Buscar por nome</span>
-            <input
-              class="rs-campo"
-              type="search"
-              placeholder="Buscar por nome (mín. 2 letras)"
-              [value]="termo()"
-              (input)="termo.set($any($event.target).value)"
-            />
-          </label>
-          <label>
-            <span class="rs-somente-leitor">Turno</span>
-            <select
-              class="rs-campo"
-              aria-label="Turno"
-              (change)="turno.set($any($event.target).value || null)"
-            >
-              <option value="">Todos os turnos</option>
-              @for (t of turnos(); track t) {
-                <option [value]="t" [selected]="turno() === t">{{ t }}</option>
-              }
-            </select>
-          </label>
-          <span class="rs-nota">{{ total() }} aluno(s)</span>
-        </div>
-
-        <rs-chart-card
-          titulo="Alunos"
-          [estado]="estadoLista()"
-          [atualizadoEm]="atualizadoEm()"
-          mensagemVazio="Nenhum aluno encontrado."
-          (tentarDeNovo)="recarregar()"
-        >
-          <!-- Só cria a lista quando o card a mostra: criada escondida (carregando), a rolagem virtual
+      <rs-chart-card
+        titulo="Alunos"
+        [estado]="estadoLista()"
+        [atualizadoEm]="atualizadoEm()"
+        mensagemVazio="Nenhum aluno encontrado."
+        (tentarDeNovo)="recarregar()"
+      >
+        <!-- Só cria a lista quando o card a mostra: criada escondida (carregando), a rolagem virtual
                mede altura zero e desenha só as primeiras linhas, cortando a lista. -->
-          @if (estadoLista() === 'ok' || estadoLista() === 'desatualizado') {
-            <cdk-virtual-scroll-viewport
-              itemSize="64"
-              class="viewport"
-              (scrolledIndexChange)="aoRolar($event)"
+        @if (estadoLista() === 'ok' || estadoLista() === 'desatualizado') {
+          <cdk-virtual-scroll-viewport
+            itemSize="64"
+            class="viewport"
+            (scrolledIndexChange)="aoRolar($event)"
+          >
+            <a
+              *cdkVirtualFor="let item of itens(); trackBy: porId"
+              class="linha"
+              [routerLink]="['/alunos', item.aluno.id]"
+              queryParamsHandling="preserve"
             >
-              <a
-                *cdkVirtualFor="let item of itens(); trackBy: porId"
-                class="linha"
-                [routerLink]="['/alunos', item.aluno.id]"
-                queryParamsHandling="preserve"
-              >
-                <span class="rs-avatar" aria-hidden="true">{{ item.aluno.iniciais || '?' }}</span>
-                <span class="quem">
-                  <strong>{{ item.aluno.nome || 'Aluno #' + item.aluno.id }}</strong>
-                  <span class="rs-nota"
-                    >{{ item.aluno.turma || 'Sem turma' }} · {{ item.aluno.turno || '—' }} ·
-                    {{ item.aluno.escolaNome || '—' }}</span
-                  >
-                </span>
-                <span class="selos">
-                  @if (item.estadoHoje; as e) {
-                    <rs-status-badge [texto]="jornada[e].rotulo" [tom]="jornada[e].tom" />
-                  }
-                  @if (alertasPorAluno().get(item.aluno.id); as n) {
-                    <rs-status-badge [texto]="n + ' alerta(s)'" tom="critico" />
-                  }
-                </span>
-              </a>
-            </cdk-virtual-scroll-viewport>
-          }
-        </rs-chart-card>
-      } @else {
-        <rs-filter-chips
-          rotulo="Tipo de pendência"
-          [opcoes]="chipsPendencia()"
-          [(selecionados)]="tipoPendencia"
-        />
-        <rs-chart-card
-          titulo="Pendências de cadastro"
-          [estado]="pendencias.estado()"
-          [atualizadoEm]="pendencias.atualizadoEm()"
-          mensagemVazio="Nenhuma pendência para os filtros."
-          (tentarDeNovo)="pendencias.recarregar()"
-        >
-          @if (pendencias.dados(); as p) {
-            <ul class="rs-lista">
-              @for (item of p.alunos.itens; track item.aluno.id) {
-                <li>
-                  <span class="rs-avatar" aria-hidden="true">{{ item.aluno.iniciais || '?' }}</span>
-                  <a class="quem" [routerLink]="['/alunos', item.aluno.id]">{{
-                    item.aluno.nome || 'Aluno #' + item.aluno.id
-                  }}</a>
-                  @for (t of item.pendencias; track t) {
-                    <rs-status-badge [texto]="pendencia[t]" tom="atencao" />
-                  }
-                </li>
-              }
-            </ul>
-            <p class="rs-nota">
-              Veículo esperado não é avaliado: o cadastro da API não informa o veículo do aluno.
-            </p>
-          }
-        </rs-chart-card>
-      }
+              <span class="rs-avatar" aria-hidden="true">{{ item.aluno.iniciais || '?' }}</span>
+              <span class="quem">
+                <strong>{{ item.aluno.nome || 'Aluno #' + item.aluno.id }}</strong>
+                <span class="rs-nota"
+                  >{{ item.aluno.turma || 'Sem turma' }} · {{ item.aluno.turno || '—' }} ·
+                  {{ item.aluno.escolaNome || '—' }}</span
+                >
+              </span>
+              <span class="selos">
+                @if (item.estadoHoje; as e) {
+                  <rs-status-badge [texto]="jornada[e].rotulo" [tom]="jornada[e].tom" />
+                }
+                @if (alertasPorAluno().get(item.aluno.id); as n) {
+                  <rs-status-badge [texto]="n + ' alerta(s)'" tom="critico" />
+                }
+              </span>
+            </a>
+          </cdk-virtual-scroll-viewport>
+        }
+      </rs-chart-card>
     </div>
   `,
   styles: `
@@ -204,12 +145,9 @@ export class Alunos {
   private readonly filtros = inject(FiltrosStore);
 
   protected readonly jornada = JORNADA;
-  protected readonly pendencia = PENDENCIA;
 
-  protected readonly aba = signal<Aba>('lista');
   protected readonly termo = signal('');
   protected readonly turno = signal<string | null>(null);
-  protected readonly tipoPendencia = signal<string[]>([]);
 
   private readonly paginas = signal<AlunoComSituacao[]>([]);
   private readonly totalServidor = signal(0);
@@ -254,26 +192,6 @@ export class Alunos {
       }
     }
     return mapa;
-  });
-
-  protected readonly pendencias = carga(
-    () =>
-      this.aba() === 'pendencias'
-        ? this.api.pendencias({
-            ...this.filtros.parametros(),
-            tipo: (this.tipoPendencia()[0] as TipoPendencia | undefined) ?? null,
-            tamanho: 200,
-          })
-        : null,
-    { vazio: (p) => p.alunos.total === 0 },
-  );
-  protected readonly chipsPendencia = computed<OpcaoChip[]>(() => {
-    const por = this.pendencias.dados()?.porTipo ?? {};
-    return (Object.keys(PENDENCIA) as TipoPendencia[]).map((t) => ({
-      valor: t,
-      rotulo: PENDENCIA[t],
-      contador: por[t] ?? 0,
-    }));
   });
 
   constructor() {
