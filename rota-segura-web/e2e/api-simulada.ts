@@ -707,15 +707,6 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
         incompleto: false,
       });
     }
-    if (caminho === '/cadastro/pendencias') {
-      return json({
-        anoLetivo: ANO,
-        porTipo: {},
-        alunos: pagina([]),
-        desatualizado: false,
-        incompleto: false,
-      });
-    }
     if (caminho === '/veiculos/status') {
       return json({
         avaliadoEm: AGORA,

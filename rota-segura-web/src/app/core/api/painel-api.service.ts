@@ -16,7 +16,6 @@ import {
   ListaDeAlunos,
   OpcoesDeFiltro,
   ParadasDoVeiculo,
-  Pendencias,
   PerfilAluno,
   PresencaHoje,
   TrajetoDoDia,
@@ -33,7 +32,6 @@ import {
   SituacaoDoCore,
   StatusAlerta,
   StatusDosVeiculos,
-  TipoPendencia,
   TipoRelatorio,
 } from './modelos';
 
@@ -196,13 +194,6 @@ export class PainelApi {
 
   perfilAluno(id: number): Observable<PerfilAluno> {
     return this.http.get<PerfilAluno>(`${API}/alunos/${id}/perfil`, LEITURA);
-  }
-
-  pendencias(filtros: Parametros & { tipo?: TipoPendencia | null }): Observable<Pendencias> {
-    return this.http.get<Pendencias>(`${API}/cadastro/pendencias`, {
-      ...LEITURA,
-      params: params(filtros),
-    });
   }
 
   opcoesDeFiltro(anoLetivo: number | null): Observable<OpcoesDeFiltro> {
