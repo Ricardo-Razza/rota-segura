@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ltgescolar.alunos.integration.AlunoDto;
 import br.com.ltgescolar.presenca.integration.PresencaDto;
-import br.com.ltgescolar.responsaveis.integration.ResponsavelDto;
 import br.com.ltgescolar.shared.integration.Meta;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,17 +39,12 @@ class DtosTest {
     }
 
     @Test
-    void toStringDeAlunoEResponsavelMostraSoOId() throws Exception {
+    void toStringDeAlunoMostraSoOId() throws Exception {
         AlunoDto aluno = json.readValue("""
                 {"id":"42","nome":"Aluno Ficticio","cpf":"000.000.000-00","data_nascimento":"2015-03-10"}""",
                 AlunoDto.class);
-        ResponsavelDto responsavel = json.readValue("""
-                {"id":"7","nome":"Responsavel Ficticio","details":[{"id":"42","nome":"Aluno Ficticio"}]}""",
-                ResponsavelDto.class);
 
         assertThat(aluno.matriculas()).isEmpty();
         assertThat(aluno.toString()).isEqualTo("AlunoDto[id=42]");
-        assertThat(responsavel.toString()).isEqualTo("ResponsavelDto[id=7]");
-        assertThat(responsavel.details().get(0).toString()).isEqualTo("ResponsavelAlunoDto[id=42]");
     }
 }

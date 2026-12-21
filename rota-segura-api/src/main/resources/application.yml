@@ -45,16 +45,6 @@ spring:
       hibernate.jdbc.time_zone: UTC
 
 ltgescolar:
-  api-externa:
-    base-url: ${ROTA_API_BASE_URL}
-    # Valor completo do cabeçalho Authorization; vazio = sem cabeçalho.
-    authorization: ${ROTA_API_AUTHORIZATION:}
-    connect-timeout: 2s
-    read-timeout: 5s
-    max-paginas: ${ROTA_API_MAX_PAGINAS:200}
-    parametro-pagina: page
-    # Presença: as páginas antigas (já completas) só são relidas por inteiro neste intervalo.
-    revalidacao-completa: ${ROTA_API_REVALIDACAO_COMPLETA:30m}
   # API v1 do CORE (fonte oficial). Ver CLAUDE.md, seção 3.
   core:
     # Raiz da API, terminando em /api/v1 (ex.: https://core-hml.kntsys.com.br/api/v1).
@@ -71,15 +61,6 @@ ltgescolar:
       jwks-uri: ${ROTA_CORE_JWKS_URI:}
       # O CORE ainda não tem um aud do painel de gestão (pergunta em aberto); até ter, vale core.
       audiencia: ${ROTA_CORE_JWT_AUDIENCIA:core}
-  # De onde cada feature lê durante a transição: poc | core (ver CLAUDE.md, "Fonte por feature").
-  # Presença, leitores, veículos e alunos se cruzam pelos ids e precisam da mesma fonte; a presença ainda não
-  # existe no CORE (Etapa 5). permitir-mistura: true libera fontes diferentes só para testar uma tela isolada.
-  fonte:
-    alunos: ${ROTA_FONTE_ALUNOS:poc}
-    presenca: ${ROTA_FONTE_PRESENCA:poc}
-    veiculos: ${ROTA_FONTE_VEICULOS:poc}
-    dispositivos: ${ROTA_FONTE_DISPOSITIVOS:poc}
-    permitir-mistura: ${ROTA_FONTE_PERMITIR_MISTURA:false}
   cache:
     cadastros-ttl: 10m
     tempo-real-ttl: 30s
@@ -167,13 +148,6 @@ ltgescolar:
     etapas: {}
   tempo-real:
     heartbeat: 15s
-  responsaveis:
-    # Índice aluno → responsáveis: a API só traz o vínculo na busca de cada responsável por id,
-    # então o índice é montado em segundo plano.
-    indice-habilitado: ${ROTA_INDICE_RESPONSAVEIS:true}
-    intervalo-indice: 10m
-    # Teto de buscas por id em cada montagem (protege a API externa); acima disso o índice fica incompleto.
-    max-buscas-indice: 2000
   auth:
     jwt-secret: ${ROTA_JWT_SECRET}
     access-ttl: 15m

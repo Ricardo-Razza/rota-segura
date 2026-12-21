@@ -129,11 +129,4 @@ class AlunosDoCoreTest {
         assertThat(core.pendencias.vistasNosUltimos(Duration.ofHours(1)))
                 .singleElement().satisfies(p -> assertThat(p.valor()).isEqualTo("madrugada"));
     }
-
-    @Test
-    void naoHaSincronizacaoComOCore() {
-        assertThatThrownBy(() -> alunos.sincronizar())
-                .isInstanceOf(RequisicaoInvalidaException.class)
-                .hasMessageContaining("não é preciso sincronizar");
-    }
 }

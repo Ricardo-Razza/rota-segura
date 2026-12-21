@@ -12,8 +12,7 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.web.client.RestClient;
 
 /**
- * RestClient do CORE, separado do da PoC: sem o {@code SomenteGetInterceptor} (o CORE aceita escrita a partir da
- * Etapa 3) e sem token fixo (o {@link ClienteCore} põe o token de cada chamada).
+ * RestClient do CORE. Aceita escrita (cadastros, a partir da Etapa 3) e não tem token fixo (o {@link ClienteCore} põe o token de cada chamada).
  */
 @Configuration
 public class ClienteCoreConfig {

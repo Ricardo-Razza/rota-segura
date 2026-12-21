@@ -21,14 +21,13 @@ import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
+import br.com.ltgescolar.presenca.integration.PresencaAguardandoCore;
 import br.com.ltgescolar.shared.application.CentralDeEventos;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto.EscolaDia;
 import br.com.ltgescolar.shared.integration.core.recurso.RefCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.Fonte;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import br.com.ltgescolar.veiculos.application.StatusVeiculosService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -82,7 +81,7 @@ class DashboardDoCoreTest {
 
         service = new DashboardService(jornadas, mock(VisaoDoDiaService.class), catalogo, calendario, veiculos,
                 alertas, mock(CentralDeEventos.class), escopo, ETAPAS,
-                new FontesDeDadosProperties(Fonte.CORE, Fonte.CORE, Fonte.CORE, Fonte.CORE, false), indicadores);
+                new PresencaAguardandoCore(), indicadores);
     }
 
     @Test

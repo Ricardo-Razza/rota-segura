@@ -22,7 +22,6 @@ import br.com.ltgescolar.dispositivos.integration.FonteDeDispositivos;
 import br.com.ltgescolar.jornada.domain.Severidade;
 import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.PresencaDto;
-import br.com.ltgescolar.responsaveis.integration.ResponsaveisClient;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.veiculos.application.HistoricoDeRotasService;
@@ -96,11 +95,11 @@ class RotasEndpointsTest {
     FonteDePresenca presencas;
     @MockitoBean
     FonteDeVeiculos veiculos;
-    @MockitoBean
-    ResponsaveisClient responsaveis;
 
     @BeforeEach
     void cenario() {
+        // As leituras ainda não vêm do CORE: aqui a fonte simulada as entrega, para exercitar a jornada.
+        when(presencas.disponivel()).thenReturn(true);
         alertas.deleteAll();
         trajetos.deleteAll();
         rastreamento.reiniciar();

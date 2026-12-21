@@ -9,10 +9,11 @@ import br.com.ltgescolar.jornada.application.LeiturasDaApi.Vinculo;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService.Linha;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService.VisaoDoDia;
 import br.com.ltgescolar.jornada.domain.EstadoJornada;
-import br.com.ltgescolar.jornada.domain.JornadaDoDia;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia.LeiturasIgnoradas;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia.PresencaFechada;
+import br.com.ltgescolar.jornada.domain.JornadaDoDia;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.shared.application.Pagina;
 import br.com.ltgescolar.shared.application.Periodo;
@@ -21,7 +22,6 @@ import br.com.ltgescolar.shared.integration.Conversoes;
 import br.com.ltgescolar.shared.integration.core.dominio.DominiosDoCore;
 import br.com.ltgescolar.shared.integration.core.dominio.SituacaoPresencaCore;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -44,13 +44,13 @@ public class JornadasPainelService {
     private final LeiturasDaApi leiturasDaApi;
     private final EscopoService escopo;
     private final CalendarioLetivo calendario;
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
     private final IndicadoresDoCore indicadores;
     private final DominiosDoCore dominios;
     private final CatalogoAlunosService catalogo;
 
     public JornadasPainelService(JornadaService jornadas, VisaoDoDiaService visao, LeiturasDaApi leiturasDaApi,
-                                 EscopoService escopo, CalendarioLetivo calendario, FontesDeDadosProperties fontes,
+                                 EscopoService escopo, CalendarioLetivo calendario, FonteDePresenca fontePresenca,
                                  IndicadoresDoCore indicadores, DominiosDoCore dominios,
                                  CatalogoAlunosService catalogo) {
         this.jornadas = jornadas;
@@ -58,7 +58,7 @@ public class JornadasPainelService {
         this.leiturasDaApi = leiturasDaApi;
         this.escopo = escopo;
         this.calendario = calendario;
-        this.fontes = fontes;
+        this.fontePresenca = fontePresenca;
         this.indicadores = indicadores;
         this.dominios = dominios;
         this.catalogo = catalogo;
@@ -99,7 +99,7 @@ public class JornadasPainelService {
         Periodo periodo = Periodo.validar(inicio != null ? inicio : hoje, fim != null ? fim : hoje,
                 MAXIMO_DIAS_HISTORICO);
         exigirAlunoNoEscopo(alunoId);
-        if (!fontes.presencaDisponivel()) {
+        if (!fontePresenca.disponivel()) {
             return doAlunoPeloCore(alunoId, periodo);
         }
         return jornadas.doAlunoNoPeriodo(alunoId, periodo).stream()
@@ -113,7 +113,7 @@ public class JornadasPainelService {
      */
     public Optional<JornadaDoDia> deHoje(long alunoId) {
         LocalDate hoje = jornadas.hoje();
-        return fontes.presencaDisponivel() ? Optional.of(jornadas.doAluno(alunoId, hoje))
+        return fontePresenca.disponivel() ? Optional.of(jornadas.doAluno(alunoId, hoje))
                 : doAlunoPeloCore(alunoId, new Periodo(hoje, hoje)).stream().findFirst();
     }
 
@@ -126,7 +126,7 @@ public class JornadasPainelService {
         if (atual.perfil().escopoGlobal()) {
             return;
         }
-        if (!fontes.presencaDisponivel()) {
+        if (!fontePresenca.disponivel()) {
             // Sem leituras da PoC, o vínculo do aluno é a escola da matrícula no cadastro.
             Optional<AlunoResumo> aluno = doCadastro(alunoId, jornadas.hoje().getYear());
             if (aluno.isEmpty() || atual.filtrar(List.of(aluno.get()), AlunoResumo::escolaId, AlunoResumo::veiculoId)

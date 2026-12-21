@@ -29,7 +29,6 @@ import br.com.ltgescolar.dispositivos.integration.FonteDeDispositivos;
 import br.com.ltgescolar.jornada.domain.Severidade;
 import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.PresencaDto;
-import br.com.ltgescolar.responsaveis.integration.ResponsaveisClient;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.veiculos.application.RastreamentoService;
@@ -90,11 +89,11 @@ class OperacaoEndpointsTest {
     FonteDePresenca presencas;
     @MockitoBean
     FonteDeVeiculos veiculos;
-    @MockitoBean
-    ResponsaveisClient responsaveis;
 
     @BeforeEach
     void cenario() {
+        // As leituras ainda não vêm do CORE: aqui a fonte simulada as entrega, para exercitar a jornada.
+        when(presencas.disponivel()).thenReturn(true);
         alertas.deleteAll();
         rastreamento.reiniciar();
         doReturn(AGORA).when(relogio).instant();
@@ -238,7 +237,7 @@ class OperacaoEndpointsTest {
     }
 
     @Test
-    void metricasEHealthDaApiExternaSemDadoPessoal() throws Exception {
+    void metricasEHealthSemDadoPessoal() throws Exception {
         ciclo.executar();
         double criados = registro.find("rota.alertas.criados").counters().stream()
                 .mapToDouble(io.micrometer.core.instrument.Counter::count).sum();
@@ -249,9 +248,9 @@ class OperacaoEndpointsTest {
         mvc.perform(get("/actuator/health"))
                 .andExpect(jsonPath("$.status").exists())
                 .andExpect(jsonPath("$.components").doesNotExist());
-        // ADMIN vê o estado dos circuitos por recurso.
+        // ADMIN vê os detalhes (o banco, por exemplo).
         mvc.perform(get("/actuator/health").with(perfil("ADMIN")))
-                .andExpect(jsonPath("$.components.apiExterna.details.alunos").value("CLOSED"));
+                .andExpect(jsonPath("$.components.db.status").value("UP"));
         mvc.perform(get("/actuator/metrics/rota.alertas.criados").with(perfil("GESTAO")))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/actuator/metrics/rota.alertas.criados").with(perfil("ADMIN")))

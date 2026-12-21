@@ -3,8 +3,8 @@ package br.com.ltgescolar.shared.integration.core;
 import br.com.ltgescolar.shared.integration.RecursoProtegido;
 
 /**
- * Recursos da API v1 do CORE. Cada um tem circuit breaker, retry e cache próprios, separados dos da PoC
- * (os nomes começam com {@code core-}). Novos recursos entram junto com o card que os usa.
+ * Recursos da API v1 do CORE. Cada um tem circuit breaker, retry e cache próprios (os nomes começam com
+ * {@code core-}). Novos recursos entram junto com o card que os usa.
  */
 public enum RecursoCore implements RecursoProtegido {
     /** {@code GET /situacao}: rota pública que confirma que o CORE está no ar. */

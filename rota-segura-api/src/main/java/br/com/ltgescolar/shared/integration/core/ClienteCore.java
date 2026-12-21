@@ -18,7 +18,7 @@ import org.springframework.web.client.RestClient;
  * <p>
  * Cada chamada leva o token do {@link FornecedorDeTokenCore}. O cache é separado por identidade, porque o CORE
  * responde conforme as permissões e escolas de quem chama. Retry, circuit breaker e "último valor bom" vêm do
- * {@link ChamadaResiliente}, como no cliente da PoC.
+ * {@link ChamadaResiliente}.
  * <p>
  * Erros 4xx do CORE (401, 403, 404, 409, 422, 429) viram as exceções do painel pelo {@link TradutorDeErrosCore},
  * sem retry e sem cair no "último valor bom".

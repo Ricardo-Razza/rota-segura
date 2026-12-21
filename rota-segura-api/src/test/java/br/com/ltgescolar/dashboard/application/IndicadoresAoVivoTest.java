@@ -16,8 +16,7 @@ import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.shared.application.CentralDeEventos;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.Fonte;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,15 +30,16 @@ class IndicadoresAoVivoTest {
     private final JornadaService jornadas = mock(JornadaService.class);
     private final CentralDeEventos eventos = mock(CentralDeEventos.class);
 
-    private IndicadoresAoVivo aoVivo(Fonte presenca) {
+    private IndicadoresAoVivo aoVivo(boolean comLeituras) {
         when(jornadas.hoje()).thenReturn(HOJE);
-        return new IndicadoresAoVivo(new FontesDeDadosProperties(presenca, presenca, presenca, presenca, false),
-                indicadores, jornadas, eventos);
+        FonteDePresenca presenca = mock(FonteDePresenca.class);
+        when(presenca.disponivel()).thenReturn(comLeituras);
+        return new IndicadoresAoVivo(presenca, indicadores, jornadas, eventos);
     }
 
     @Test
     void avisaSoQuandoOsNumerosMudam() {
-        var aoVivo = aoVivo(Fonte.CORE);
+        var aoVivo = aoVivo(false);
         when(indicadores.dia(HOJE, null)).thenReturn(dia("08:00"), dia("08:00"), dia("08:01"));
 
         aoVivo.verificar(); // primeira leitura: só guarda
@@ -50,15 +50,15 @@ class IndicadoresAoVivoTest {
     }
 
     @Test
-    void comAPresencaDaPocNaoConsultaOCore() {
-        aoVivo(Fonte.POC).verificar();
+    void comAsLeiturasNaoConsultaOCore() {
+        aoVivo(true).verificar();
 
         verifyNoInteractions(indicadores, eventos);
     }
 
     @Test
     void falhaDoCoreNaoDerrubaOCiclo() {
-        var aoVivo = aoVivo(Fonte.CORE);
+        var aoVivo = aoVivo(false);
         when(indicadores.dia(HOJE, null)).thenThrow(new IllegalStateException("fora do ar"));
 
         aoVivo.verificar();

@@ -35,4 +35,4 @@ cada PR e todo dia útil: se o CORE mudar um campo que o painel usa, ele fica ve
 
 ### Rodar o painel contra a homologação
 
-`SPRING_PROFILES_ACTIVE=hml`, com `ROTA_CORE_TOKEN` e as fontes `ROTA_FONTE_*` no `.env` (ver `.env.example`).
+`SPRING_PROFILES_ACTIVE=hml`, com `ROTA_CORE_TOKEN` no `.env` (ver `.env.example`).

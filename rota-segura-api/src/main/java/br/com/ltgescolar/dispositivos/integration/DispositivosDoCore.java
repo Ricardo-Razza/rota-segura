@@ -16,12 +16,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 
 /**
- * Leitores faciais na API v1 do CORE ({@code GET /leitores}), usada com {@code ltgescolar.fonte.dispositivos=core}.
+ * Leitores faciais na API v1 do CORE ({@code GET /leitores}).
  * Converte para o formato do painel ({@link DispositivoFacialDto}):
  * <ul>
  *   <li>o tipo ({@code veicular}/{@code escolar}) vai em {@code tipoDeUsoDispositivoId}; as listas
@@ -32,7 +31,6 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
-@ConditionalOnProperty(prefix = "ltgescolar.fonte", name = "dispositivos", havingValue = "core")
 public class DispositivosDoCore implements FonteDeDispositivos {
 
     private static final ParameterizedTypeReference<PaginaCore<LeitorCoreDto>> LEITORES =

@@ -5,25 +5,25 @@ import br.com.ltgescolar.alunos.application.CatalogoAlunosService;
 import br.com.ltgescolar.alunos.application.FiltroAlunos;
 import br.com.ltgescolar.auth.application.EscopoService;
 import br.com.ltgescolar.auth.domain.Escopo;
-import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
-import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
+import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService.Linha;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService.VisaoDoDia;
+import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
 import br.com.ltgescolar.jornada.domain.EstadoJornada;
-import br.com.ltgescolar.jornada.domain.JornadaDoDia;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia.LeiturasIgnoradas;
-import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
+import br.com.ltgescolar.jornada.domain.JornadaDoDia;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.IndicadoresDoCore.Agrupar;
+import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.shared.application.Pagina;
 import br.com.ltgescolar.shared.application.Periodo;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaCoreDto;
-import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto.EscolaDia;
+import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -40,7 +40,7 @@ import org.springframework.stereotype.Service;
 /**
  * Presença do dia e do período. Presente = passou no leitor da escola ({@code NA_ESCOLA}).
  * Frequência = presentes / esperados (alunos com matrícula no ano letivo, dentro dos filtros e do escopo).
- * Com {@code ltgescolar.fonte.presenca: core}, os números são os do CORE ({@link IndicadoresDoCore}), sem recalcular a regra.
+ * Sem as leituras ({@link FonteDePresenca#disponivel()}), os números são os do CORE ({@link IndicadoresDoCore}), sem recalcular a regra.
  */
 @Service
 public class PresencaService {
@@ -53,18 +53,18 @@ public class PresencaService {
     private final CalendarioLetivo calendario;
     private final EscopoService escopo;
     private final CatalogoAlunosService catalogo;
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
     private final IndicadoresDoCore indicadores;
 
     public PresencaService(JornadaService jornadas, VisaoDoDiaService visao, CalendarioLetivo calendario,
-                           EscopoService escopo, CatalogoAlunosService catalogo, FontesDeDadosProperties fontes,
+                           EscopoService escopo, CatalogoAlunosService catalogo, FonteDePresenca fontePresenca,
                            IndicadoresDoCore indicadores) {
         this.jornadas = jornadas;
         this.visao = visao;
         this.calendario = calendario;
         this.escopo = escopo;
         this.catalogo = catalogo;
-        this.fontes = fontes;
+        this.fontePresenca = fontePresenca;
         this.indicadores = indicadores;
     }
 
@@ -72,7 +72,7 @@ public class PresencaService {
     public PresencaHoje hoje(FiltroAlunos filtro, Integer pagina, Integer tamanho) {
         Escopo atual = exigirFiltros(filtro);
         LocalDate hoje = jornadas.hoje();
-        if (!fontes.presencaDisponivel()) {
+        if (!fontePresenca.disponivel()) {
             return hojeDoCore(hoje, filtro, atual, pagina, tamanho);
         }
         VisaoDoDia doDia = visao.montar(hoje, filtro, atual, jornadas.carregarBase());
@@ -93,7 +93,7 @@ public class PresencaService {
         LocalDate hoje = jornadas.hoje();
         Periodo periodo = Periodo.validar(inicio != null ? inicio : hoje.minusDays(6), fim != null ? fim : hoje,
                 MAXIMO_DIAS_PERIODO);
-        if (!fontes.presencaDisponivel()) {
+        if (!fontePresenca.disponivel()) {
             return periodoDoCore(periodo, hoje, filtro, atual);
         }
         Base base = jornadas.carregarBase();

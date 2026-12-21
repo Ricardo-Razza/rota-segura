@@ -60,12 +60,12 @@ Angular  ──►  Spring (BFF)  ──►  API v1 do CORE   (fonte oficial)
 
 **Ambientes:** `rotasegura.razzadev.io` é o ambiente de desenvolvimento e testes do Ricardo (domínio dele); o definitivo será `gestao.rotasegurabr.com.br` (Etapa 8). Domínios e URLs sempre por variável de ambiente, nada fixo no código.
 
-### Fonte por feature (transição)
+### Fonte única: o CORE (desde 2026-12-21)
 
-Cada feature tem um adaptador da PoC e/ou do CORE na camada `integration`, escolhido por configuração (`application.yml`). Ao ligar uma feature no CORE, a tela não muda; quando todas estiverem no CORE, os adaptadores da PoC são removidos (Etapa 8).
+A PoC saiu do código: o painel lê só a API v1 do CORE, sem seletor de fonte (`ROTA_FONTE_*` e `ROTA_API_*` da PoC não existem mais).
 
-- Chave: `ltgescolar.fonte.<alunos|presenca|veiculos|dispositivos>: poc | core` (env `ROTA_FONTE_*`). Os serviços só conhecem as interfaces `FonteDe...`; os adaptadores são `...DaPoc` e `...DoCore` (ArchUnit garante).
-- Presença, leitores, veículos e alunos se cruzam pelos ids, que são diferentes na PoC e no CORE: a subida do Spring é **barrada** com fontes misturadas, salvo `permitir-mistura: true` (só para testar uma tela). Presença no CORE é barrada até a Etapa 5.
+- Os serviços continuam conhecendo só as interfaces `FonteDe...`; os adaptadores são `...DoCore` (ArchUnit garante).
+- Presença: o CORE ainda não devolve as leituras (Etapa 5). `PresencaAguardandoCore` não tem nenhuma e `FonteDePresenca.disponivel()` é falso: jornada, presença do dia e alertas de aluno mostram o aviso. O motor da jornada fica pronto para quando houver um adaptador de leituras do CORE.
 - Records do CORE ficam em `shared/integration/core/recurso`, um por recurso: o cache do `ClienteCore` é por caminho, então todo leitor de `/escolas` (por exemplo) usa o mesmo record.
 
 ---
@@ -98,9 +98,9 @@ A API do CORE aceita escrita (cadastros, matrículas, leitores, usuários). **O 
 
 ---
 
-## 4. API da PoC (adaptador de transição — somente GET)
+## 4. API da PoC (removida do código em 2026-12-21)
 
-Continua valendo **só para o adaptador da PoC**, até cada feature migrar para o CORE. **Nenhuma escrita na PoC.**
+Seção mantida só como histórico do formato que os DTOs internos herdaram. **Nenhuma escrita na PoC.**
 
 | Recurso | Rotas |
 | --- | --- |

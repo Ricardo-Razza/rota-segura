@@ -19,18 +19,15 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 
 /**
- * Veículos na API v1 do CORE ({@code GET /veiculos}, {@code /veiculos/{id}/posicao} e {@code .../viagens}), usada com
- * {@code ltgescolar.fonte.veiculos=core}. Converte para o formato do painel: a posição vira o bloco
+ * Veículos na API v1 do CORE ({@code GET /veiculos}, {@code /veiculos/{id}/posicao} e {@code .../viagens}). Converte para o formato do painel: a posição vira o bloco
  * {@code localizacao} no formato Traccar da PoC (velocidade em nós) e a capacidade vem do cadastro.
  * Veículo inativo no CORE fica de fora da frota.
  */
 @Component
-@ConditionalOnProperty(prefix = "ltgescolar.fonte", name = "veiculos", havingValue = "core")
 public class VeiculosDoCore implements FonteDeVeiculos {
 
     static final String CAMINHO = "/veiculos";

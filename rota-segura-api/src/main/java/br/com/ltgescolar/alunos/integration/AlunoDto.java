@@ -27,7 +27,7 @@ public record AlunoDto(
 
     public AlunoDto {
         matriculas = matriculas == null ? List.of() : List.copyOf(matriculas);
-        // Nulo: a fonte não informa os responsáveis (PoC ou lista do CORE); o painel usa o índice.
+        // Nulo: a fonte não informa os responsáveis (a lista do CORE só traz no detalhe).
         responsaveis = responsaveis == null ? null : List.copyOf(responsaveis);
     }
 

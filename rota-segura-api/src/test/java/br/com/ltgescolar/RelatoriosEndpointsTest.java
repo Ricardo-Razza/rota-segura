@@ -22,7 +22,6 @@ import br.com.ltgescolar.dispositivos.integration.DispositivoFacialDto;
 import br.com.ltgescolar.dispositivos.integration.FonteDeDispositivos;
 import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.PresencaDto;
-import br.com.ltgescolar.responsaveis.integration.ResponsaveisClient;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.veiculos.integration.VeiculoDto;
@@ -69,11 +68,11 @@ class RelatoriosEndpointsTest {
     FonteDePresenca presencas;
     @MockitoBean
     FonteDeVeiculos veiculos;
-    @MockitoBean
-    ResponsaveisClient responsaveis;
 
     @BeforeEach
     void cenario() {
+        // As leituras ainda não vêm do CORE: aqui a fonte simulada as entrega, para exercitar a jornada.
+        when(presencas.disponivel()).thenReturn(true);
         doReturn(AGORA).when(relogio).instant();
         doReturn(AGORA.toEpochMilli()).when(relogio).millis();
         doReturn(ZoneOffset.UTC).when(relogio).getZone();

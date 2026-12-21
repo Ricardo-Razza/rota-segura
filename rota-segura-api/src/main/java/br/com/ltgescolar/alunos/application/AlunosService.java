@@ -3,12 +3,12 @@ package br.com.ltgescolar.alunos.application;
 import br.com.ltgescolar.auth.application.EscopoService;
 import br.com.ltgescolar.auth.domain.Escopo;
 import br.com.ltgescolar.dashboard.application.DashboardProperties;
-import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
+import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.domain.EstadoJornada;
 import br.com.ltgescolar.jornada.domain.JornadaDoDia;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.shared.application.Pagina;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -31,15 +31,15 @@ public class AlunosService {
     private final CatalogoAlunosService catalogo;
     private final EscopoService escopo;
     private final DashboardProperties etapas;
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
 
     public AlunosService(JornadaService jornadas, CatalogoAlunosService catalogo, EscopoService escopo,
-                         DashboardProperties etapas, FontesDeDadosProperties fontes) {
+                         DashboardProperties etapas, FonteDePresenca fontePresenca) {
         this.jornadas = jornadas;
         this.catalogo = catalogo;
         this.escopo = escopo;
         this.etapas = etapas;
-        this.fontes = fontes;
+        this.fontePresenca = fontePresenca;
     }
 
     public ListaDeAlunos listar(FiltroAlunos filtro, String termo, Integer pagina, Integer tamanho) {
@@ -60,7 +60,7 @@ public class AlunosService {
 
         Map<Long, EstadoJornada> estadoHoje = new HashMap<>();
         // Sem as leituras, o motor daria todos como ausentes: melhor não mostrar a situação de hoje.
-        if (fontes.presencaDisponivel() && anoLetivo == hoje.getYear()) {
+        if (fontePresenca.disponivel() && anoLetivo == hoje.getYear()) {
             for (JornadaDoDia jornada : jornadas.doDia(hoje, null, base).jornadas()) {
                 estadoHoje.put(jornada.alunoId(), jornada.estado());
             }

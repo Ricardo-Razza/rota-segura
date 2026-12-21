@@ -1,7 +1,7 @@
 package br.com.ltgescolar.shared.integration;
 
 /**
- * Recurso de uma API externa (PoC ou CORE) com circuit breaker, retry e cache próprios.
+ * Recurso de uma API externa com circuit breaker, retry e cache próprios.
  * O {@link #nome()} identifica as instâncias do Resilience4j e precisa ser único entre todas as APIs.
  */
 public interface RecursoProtegido {

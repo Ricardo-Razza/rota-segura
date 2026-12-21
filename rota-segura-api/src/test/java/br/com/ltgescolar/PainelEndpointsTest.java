@@ -23,7 +23,6 @@ import br.com.ltgescolar.dispositivos.integration.FonteDeDispositivos;
 import br.com.ltgescolar.presenca.integration.CalendarioEscolar;
 import br.com.ltgescolar.presenca.integration.FonteDePresenca;
 import br.com.ltgescolar.presenca.integration.PresencaDto;
-import br.com.ltgescolar.responsaveis.integration.ResponsaveisClient;
 import br.com.ltgescolar.shared.erro.ApiExternaIndisponivelException;
 import br.com.ltgescolar.shared.integration.ColecaoPaginada;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
@@ -74,14 +73,14 @@ class PainelEndpointsTest {
     FonteDeDispositivos dispositivos;
     @MockitoBean
     FonteDePresenca presencas;
-    @MockitoBean
-    ResponsaveisClient responsaveis;
     /** Sem calendário gerado (Optional vazio) vale segunda a sexta, salvo onde o teste diz outra coisa. */
     @MockitoBean
     CalendarioEscolar calendarioEscolar;
 
     @BeforeEach
     void apiExternaFicticia() {
+        // As leituras ainda não vêm do CORE: aqui a fonte simulada as entrega, para exercitar a jornada.
+        when(presencas.disponivel()).thenReturn(true);
         when(dispositivos.listarTodos()).thenReturn(atual(List.of(
                 leitor("11", "1", "7", "50"),
                 leitor("21", "2", null, "50"),
@@ -249,7 +248,9 @@ class PainelEndpointsTest {
                 .andExpect(jsonPath("$.aluno.id").value(101))
                 .andExpect(jsonPath("$.aluno.iniciais").value("AF"))
                 .andExpect(jsonPath("$.aluno.escolaId").value(50))
-                .andExpect(jsonPath("$.situacaoResponsaveis.pronto").value(false))
+                // Sem a lista de responsáveis no cadastro, a ficha mostra nenhum (não há mais índice para esperar).
+                .andExpect(jsonPath("$.situacaoResponsaveis.pronto").value(true))
+                .andExpect(jsonPath("$.responsaveis", hasSize(0)))
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(corpo).doesNotContain("cpf").doesNotContain("000.000.000-00");
@@ -275,12 +276,11 @@ class PainelEndpointsTest {
     }
 
     @Test
-    void pendenciasApontamSemBiometriaENaoAfirmamSemResponsavelSemIndice() throws Exception {
+    void pendenciasApontamSemBiometria() throws Exception {
         mvc.perform(get("/api/v1/cadastro/pendencias").param("anoLetivo", anoAtual()).with(perfil("GESTAO")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.porTipo.SEM_BIOMETRIA").value(1))
-                .andExpect(jsonPath("$.porTipo.SEM_RESPONSAVEL").value(0))
-                .andExpect(jsonPath("$.responsaveisAvaliados").value(false))
+                .andExpect(jsonPath("$.porTipo.SEM_RESPONSAVEL").doesNotExist())
                 .andExpect(jsonPath("$.alunos.itens[*].aluno.id", contains(103)));
     }
 
@@ -299,31 +299,6 @@ class PainelEndpointsTest {
         mvc.perform(get("/api/v1/presenca/hoje").with(perfil("GESTAO")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.contagem").exists());
-    }
-
-    @Test
-    void sincronizarExigePerfilDeGestaoERegistraOResultado() throws Exception {
-        mvc.perform(post("/api/v1/alunos/sincronizar").with(monitorDo(8))).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/alunos/sincronizar").with(diretorDa(50))).andExpect(status().isForbidden());
-
-        when(alunos.sincronizar()).thenReturn(200);
-        mvc.perform(post("/api/v1/alunos/sincronizar").with(perfil("SECRETARIA")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sucesso").value(true))
-                .andExpect(jsonPath("$.httpStatus").value(200))
-                .andExpect(jsonPath("$.usuarioId").value(1));
-        verify(alunos).sincronizar();
-
-        when(alunos.sincronizar()).thenThrow(new ApiExternaIndisponivelException("ALUNOS", null));
-        mvc.perform(post("/api/v1/alunos/sincronizar").with(perfil("GESTAO")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sucesso").value(false))
-                .andExpect(jsonPath("$.erroTipo").value("ApiExternaIndisponivelException"));
-        mvc.perform(get("/api/v1/alunos/sincronizacao/ultima").with(perfil("GESTAO")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sucesso").value(false));
-
-        assertThat(auditoria.findByAcaoOrderByOcorridoEmDesc(AcaoAuditoria.SINCRONIZACAO_ALUNOS)).hasSizeGreaterThan(1);
     }
 
     @Test

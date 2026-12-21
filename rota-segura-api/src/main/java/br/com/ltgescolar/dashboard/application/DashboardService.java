@@ -9,26 +9,26 @@ import br.com.ltgescolar.auth.domain.Escopo;
 import br.com.ltgescolar.auth.domain.Perfil;
 import br.com.ltgescolar.dashboard.domain.FaixaFrequencia;
 import br.com.ltgescolar.dashboard.domain.SupressaoPequenosGrupos;
-import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
-import br.com.ltgescolar.presenca.integration.IndicadoresDoCore.Agrupar;
-import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.JornadaService.Base;
-import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
+import br.com.ltgescolar.jornada.application.JornadaService;
 import br.com.ltgescolar.jornada.application.VisaoDoDiaService.Linha;
+import br.com.ltgescolar.jornada.application.VisaoDoDiaService;
 import br.com.ltgescolar.jornada.domain.EstadoJornada;
 import br.com.ltgescolar.jornada.domain.Leitor;
 import br.com.ltgescolar.jornada.domain.Leitura;
 import br.com.ltgescolar.jornada.domain.TipoLeitor;
 import br.com.ltgescolar.presenca.application.CalendarioLetivo;
+import br.com.ltgescolar.presenca.integration.FonteDePresenca;
+import br.com.ltgescolar.presenca.integration.IndicadoresDoCore.Agrupar;
+import br.com.ltgescolar.presenca.integration.IndicadoresDoCore;
 import br.com.ltgescolar.shared.application.CentralDeEventos;
 import br.com.ltgescolar.shared.integration.Conversoes;
 import br.com.ltgescolar.shared.integration.ResultadoCache;
 import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaCoreDto;
-import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto.EscolaDia;
-import br.com.ltgescolar.shared.integration.fonte.FontesDeDadosProperties;
-import br.com.ltgescolar.veiculos.application.StatusVeiculosService;
+import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
 import br.com.ltgescolar.veiculos.application.StatusVeiculosService.EstadoVeiculo;
+import br.com.ltgescolar.veiculos.application.StatusVeiculosService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -65,13 +65,13 @@ public class DashboardService {
     private final CentralDeEventos eventos;
     private final EscopoService escopo;
     private final DashboardProperties propriedades;
-    private final FontesDeDadosProperties fontes;
+    private final FonteDePresenca fontePresenca;
     private final IndicadoresDoCore indicadores;
 
     public DashboardService(JornadaService jornadas, VisaoDoDiaService visao, CatalogoAlunosService catalogo,
                             CalendarioLetivo calendario, StatusVeiculosService veiculos, AlertasService alertas,
                             CentralDeEventos eventos, EscopoService escopo, DashboardProperties propriedades,
-                            FontesDeDadosProperties fontes, IndicadoresDoCore indicadores) {
+                            FonteDePresenca fontePresenca, IndicadoresDoCore indicadores) {
         this.jornadas = jornadas;
         this.visao = visao;
         this.catalogo = catalogo;
@@ -81,7 +81,7 @@ public class DashboardService {
         this.eventos = eventos;
         this.escopo = escopo;
         this.propriedades = propriedades;
-        this.fontes = fontes;
+        this.fontePresenca = fontePresenca;
         this.indicadores = indicadores;
     }
 
@@ -93,7 +93,7 @@ public class DashboardService {
         Base base = jornadas.carregarBase();
         LocalDate hoje = jornadas.hoje();
         int anoLetivo = filtro.anoLetivoOu(hoje.getYear());
-        if (!fontes.presencaDisponivel()) {
+        if (!fontePresenca.disponivel()) {
             return resumoDoCore(filtro, atual, base, hoje, anoLetivo);
         }
 
