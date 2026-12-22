@@ -10,6 +10,7 @@ import {
   AnaliseMatriculas,
   Alerta,
   DetalheVeiculo,
+  FrequenciaDoAluno,
   IndicadoresSensiveis,
   JornadaDoDia,
   ListaDeAlertas,
@@ -61,6 +62,14 @@ export class PainelApi {
   // ----- Jornada e presença
   jornadas(filtros: Parametros): Observable<QuadroDoDia> {
     return this.http.get<QuadroDoDia>(`${API}/jornadas`, { ...LEITURA, params: params(filtros) });
+  }
+
+  /** Frequência do aluno como a escola fecha (até um ano por consulta). */
+  frequenciaDoAluno(id: number, inicio: string, fim: string): Observable<FrequenciaDoAluno> {
+    return this.http.get<FrequenciaDoAluno>(`${API}/alunos/${id}/frequencia`, {
+      ...LEITURA,
+      params: params({ inicio, fim }),
+    });
   }
 
   jornadasDoAluno(id: number, inicio: string, fim: string): Observable<JornadaDoDia[]> {

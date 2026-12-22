@@ -42,7 +42,7 @@ describe('Perfil do aluno', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     http.expectOne((r) => r.url.endsWith('/alunos/101/perfil')).flush(perfil);
-    const pedidos = http.match((r) => r.url.endsWith('/alunos/101/jornadas'));
+    const pedidos = http.match((r) => r.url.endsWith('/alunos/101/frequencia'));
     await fixture.whenStable();
     return { el: fixture.nativeElement as HTMLElement, pedidos, http, fixture };
   }
@@ -65,11 +65,33 @@ describe('Perfil do aluno', () => {
     expect(el.querySelector('rs-chart-card.baixo')!.textContent).toContain('Responsáveis');
   });
 
-  it('pede dias corridos suficientes para 90 dias letivos', async () => {
+  it('pede numa só chamada os dias corridos suficientes para 90 dias letivos', async () => {
     const { pedidos } = await abrir();
-    const inicios = pedidos.map((p) => p.request.params.get('inicio')!).sort();
+    expect(pedidos.length).toBe(1);
     // 140 dias corridos até 27/11/2026.
-    expect(inicios).toContain('2026-07-11');
+    expect(pedidos[0].request.params.get('inicio')).toBe('2026-07-11');
+    expect(pedidos[0].request.params.get('fim')).toBe('2026-11-27');
+  });
+
+  it('atraso conta como presença; dia sem aula e dia ainda não fechado não viram falta', async () => {
+    const { el, pedidos, fixture } = await abrir();
+    pedidos[0].flush({
+      dias: [
+        { data: '2026-11-23', marca: 'PRESENCA', entradaEm: null, atrasoMin: null },
+        { data: '2026-11-24', marca: 'ATRASO', entradaEm: null, atrasoMin: 12 },
+        { data: '2026-11-25', marca: 'SEM_AULA', entradaEm: null, atrasoMin: null },
+        { data: '2026-11-26', marca: 'FALTA', entradaEm: null, atrasoMin: null },
+        { data: '2026-11-27', marca: 'PENDENTE', entradaEm: null, atrasoMin: null },
+      ],
+      desatualizado: false,
+    });
+    await fixture.whenStable();
+    const texto = (rotulo: string) =>
+      [...el.querySelectorAll('rs-kpi-card')].find((c) => c.textContent!.includes(rotulo))!
+        .textContent!;
+    // 2 presenças em 3 dias com aula fechados.
+    expect(texto('Frequência')).toContain('66,7');
+    expect(texto('Faltas')).toContain('1');
   });
 
   it('usa o mínimo da lei conforme o ano escolar e escreve o nível por extenso', async () => {
@@ -80,13 +102,12 @@ describe('Perfil do aluno', () => {
       });
       // 7 presenças em 10 dias, sem faltas seguidas: 70% de frequência.
       const dias = Array.from({ length: 10 }, (_, i) => ({
-        alunoId: 101,
         data: `2026-11-${String(i + 10)}`,
-        estado: [1, 4, 7].includes(i) ? 'AUSENTE' : 'NA_ESCOLA',
-        tempoTrajetoMin: null,
-        divergencias: [],
+        marca: [1, 4, 7].includes(i) ? 'FALTA' : 'PRESENCA',
+        entradaEm: null,
+        atrasoMin: null,
       }));
-      pedidos.forEach((p, i) => p.flush(i === 0 ? dias : []));
+      pedidos[0].flush({ dias, desatualizado: false });
       await fixture.whenStable();
       const card = [...el.querySelectorAll('rs-kpi-card')].find((c) =>
         c.textContent!.includes('Risco'),

@@ -2,7 +2,7 @@
   "openapi": "3.1.2",
   "info": {
     "title": "Rota Segura CORE · API v1",
-    "version": "2026.12.15-7ffd9c3",
+    "version": "2026.12.21-d95186b",
     "description": "API v1 do **Rota Segura CORE**, consumida pelo sistema de gestão, pelo portal dos pais e pelo serviço de transporte.\n\n- Produção: `https://erp.ltgescolar.com.br/api/v1` · Homologação: `https://core-hml.kntsys.com.br/api/v1`\n- Toda chamada leva `Authorization: Bearer <token>` (exceto `/situacao`).\n- Erro sempre no formato `{\"erro\": {\"codigo\", \"mensagem\", \"campos\"}}`.\n- Listas: `?page=&per_page=` → `{\"data\": [...], \"meta\": {...}}`. Datas em ISO 8601 com fuso. Campos em português.\n\nConvenções completas: `docs/contrato-api-v1.md` no repositório do CORE."
   },
   "servers": [
@@ -1659,6 +1659,141 @@
           },
           "401": {
             "$ref": "#/components/responses/AuthenticationException"
+          }
+        }
+      }
+    },
+    "/v1/alunos/{aluno}/frequencia": {
+      "get": {
+        "operationId": "v1.alunos.frequencia",
+        "description": "?inicio&fim (AAAA-MM-DD, até 1 ano). Mesmo formato da frequência do app dos pais:\num item por dia útil, mais os sábados com aula, até hoje. marca: presenca, atraso,\nfalta, sem_aula ou null (dia com aula ainda sem consolidação). Permissão:\nfrequencia.ver, no escopo de quem consulta.",
+        "summary": "Frequência do aluno no período",
+        "tags": [
+          "Aluno"
+        ],
+        "parameters": [
+          {
+            "name": "aluno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "type": "string",
+                                "enum": [
+                                  "atraso",
+                                  "presenca",
+                                  "falta"
+                                ]
+                              },
+                              "entrada_em": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "atraso_min": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "marca",
+                              "entrada_em",
+                              "atraso_min"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "sem_aula",
+                                  null
+                                ]
+                              },
+                              "entrada_em": {
+                                "type": "null"
+                              },
+                              "atraso_min": {
+                                "type": "null"
+                              }
+                            },
+                            "required": [
+                              "data",
+                              "marca",
+                              "entrada_em",
+                              "atraso_min"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationException"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelNotFoundException"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
           }
         }
       }
@@ -4939,6 +5074,80 @@
         }
       }
     },
+    "/v1/leituras/nao-reconhecidas": {
+      "post": {
+        "operationId": "v1.rostos.store",
+        "description": "201 com status \"novo\" quando abre um registro; 200 com status \"agrupado\" quando a\nleitura entra no registro pendente do mesmo leitor (intervalo curto). Leitor\ndesconhecido: 422 leitor_desconhecido. Desligado no ambiente: 409 ingest_desligado.",
+        "summary": "Registrar um rosto não reconhecido",
+        "tags": [
+          "Rosto"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarRostoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationException"
+          }
+        }
+      }
+    },
+    "/v1/rostos/{rosto}/foto": {
+      "get": {
+        "operationId": "v1.rostos.foto",
+        "summary": "Foto do rosto, pelo link temporário assinado que o painel gera",
+        "tags": [
+          "Rosto"
+        ],
+        "parameters": [
+          {
+            "name": "rosto",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/auth/esqueci-senha": {
       "post": {
         "operationId": "v1.auth.esqueci-senha",
@@ -7222,6 +7431,45 @@
         ],
         "title": "RegistrarLeituraRequest"
       },
+      "RegistrarRostoRequest": {
+        "type": "object",
+        "description": "Rosto não reconhecido pelo leitor, enviado pelo n8n (ROTAS-114). Sem identificador.",
+        "properties": {
+          "dispositivo_facial_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mac": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "imagem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "caminho_imagem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data_hora": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "title": "RegistrarRostoRequest"
+      },
       "RenovarRequest": {
         "type": "object",
         "properties": {
@@ -8074,6 +8322,25 @@
       },
       "AuthenticationException": {
         "description": "Unauthenticated",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "description": "Error overview."
+                }
+              },
+              "required": [
+                "message"
+              ]
+            }
+          }
+        }
+      },
+      "ModelNotFoundException": {
+        "description": "Not found",
         "content": {
           "application/json": {
             "schema": {

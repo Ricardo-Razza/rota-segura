@@ -70,6 +70,23 @@ class IndicadoresDoCoreTest {
     }
 
     @Test
+    void frequenciaDoAlunoPeloCaminhoDoAlunoComAsDatas() {
+        CORE.stubFor(get(urlPathEqualTo("/api/v1/alunos/7/frequencia")).willReturn(okJson("""
+                {"data":[{"data":"2026-12-14","marca":"atraso","entrada_em":"2026-12-14T07:42:00-03:00","atraso_min":12},
+                         {"data":"2026-12-15","marca":null,"entrada_em":null,"atraso_min":null}]}""")));
+
+        var dias = indicadores.doAluno(7, LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 15)).valor();
+
+        CORE.verify(getRequestedFor(urlPathEqualTo("/api/v1/alunos/7/frequencia"))
+                .withQueryParam("inicio", equalTo("2026-12-14")).withQueryParam("fim", equalTo("2026-12-15")));
+        assertThat(dias).hasSize(2);
+        assertThat(dias.get(0).marca()).isEqualTo("atraso");
+        assertThat(dias.get(0).atrasoMin()).isEqualTo(12L);
+        assertThat(dias.get(0).entradaEm()).isEqualTo("2026-12-14T07:42:00-03:00");
+        assertThat(dias.get(1).marca()).isNull();
+    }
+
+    @Test
     void ausentesDoDiaLeTodasAsPaginasMantendoOsFiltros() {
         CORE.stubFor(get(urlPathEqualTo("/api/v1/frequencia")).withQueryParam("page", equalTo("1")).willReturn(okJson("""
                 {"data":[{"id":1,"aluno":{"id":7,"nome":"Aluno Fictício"},"escola_id":3,"situacao":"ausente"}],

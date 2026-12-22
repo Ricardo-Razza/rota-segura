@@ -695,6 +695,20 @@ export async function simularApi(page: Page): Promise<ApiSimulada> {
         ],
       });
     }
+    if (/^\/alunos\/\d+\/frequencia$/.test(caminho)) {
+      const id = Number(caminho.split('/')[2]);
+      const marca = (estado: string) =>
+        estado === 'NA_ESCOLA' ? 'PRESENCA' : estado === 'AUSENTE' ? 'FALTA' : 'PENDENTE';
+      return json({
+        dias: JORNADAS.filter((j) => j.aluno.id === id).map((j) => ({
+          data: j.jornada.data,
+          marca: marca(j.jornada.estado),
+          entradaEm: null,
+          atrasoMin: null,
+        })),
+        desatualizado: false,
+      });
+    }
     if (/^\/alunos\/\d+\/jornadas$/.test(caminho)) {
       const id = Number(caminho.split('/')[2]);
       return json(JORNADAS.filter((j) => j.aluno.id === id).map((j) => j.jornada));

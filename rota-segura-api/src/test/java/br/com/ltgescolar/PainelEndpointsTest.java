@@ -258,6 +258,17 @@ class PainelEndpointsTest {
         mvc.perform(get("/api/v1/alunos/101/perfil").with(diretorDa(60))).andExpect(status().isForbidden());
     }
 
+    /** Escopo e período são conferidos antes de ir ao CORE (a leitura no CORE é coberta por IndicadoresDoCoreTest). */
+    @Test
+    void frequenciaDoAlunoConfereEscopoEPeriodoAntesDeIrAoCore() throws Exception {
+        mvc.perform(get("/api/v1/alunos/101/frequencia").param("inicio", DIA).param("fim", DIA).with(diretorDa(60)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/alunos/101/frequencia").param("inicio", DIA).param("fim", "2026-03-01")
+                        .with(diretorDa(50)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro.codigo").value("requisicao_invalida"));
+    }
+
     @Test
     void listaDeAlunosNoEscopoEBuscaPorNomeNoCorpo() throws Exception {
         mvc.perform(get("/api/v1/alunos").param("anoLetivo", anoAtual()).with(diretorDa(60)))

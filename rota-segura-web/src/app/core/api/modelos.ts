@@ -62,6 +62,21 @@ export interface PresencaFechada {
   ajustada: boolean;
 }
 
+/** Como o dia ficou na frequência do aluno. PENDENTE: tem aula, mas ainda não foi fechado. */
+export type MarcaFrequencia = 'PRESENCA' | 'ATRASO' | 'FALTA' | 'SEM_AULA' | 'PENDENTE';
+
+export interface DiaDeFrequencia {
+  data: string;
+  marca: MarcaFrequencia;
+  entradaEm: string | null;
+  atrasoMin: number | null;
+}
+
+export interface FrequenciaDoAluno {
+  dias: DiaDeFrequencia[];
+  desatualizado: boolean;
+}
+
 export interface JornadaDoDia {
   alunoId: number;
   data: string;

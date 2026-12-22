@@ -6,6 +6,7 @@ import br.com.ltgescolar.shared.integration.core.ClienteCore;
 import br.com.ltgescolar.shared.integration.core.PaginaCore;
 import br.com.ltgescolar.shared.integration.core.RecursoCore;
 import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaCoreDto;
+import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaDoAlunoCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.IndicadoresDiaCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
 import java.time.LocalDate;
@@ -31,6 +32,10 @@ public class IndicadoresDoCore {
             new ParameterizedTypeReference<>() {
             };
     private static final ParameterizedTypeReference<PaginaCore<PresencaCoreDto>> PRESENCAS =
+            new ParameterizedTypeReference<>() {
+            };
+
+    private static final ParameterizedTypeReference<ClienteCore.Envelope<List<FrequenciaDoAlunoCoreDto>>> DO_ALUNO =
             new ParameterizedTypeReference<>() {
             };
 
@@ -65,6 +70,12 @@ public class IndicadoresDoCore {
                                                                      Long turmaId) {
         return core.todas(RecursoCore.FREQUENCIA, "/frequencia?inicio=" + inicio + "&fim=" + fim
                 + filtro("escola_id", escolaId) + filtro("turma_id", turmaId), PRESENCAS);
+    }
+
+    /** A frequência de um aluno, um item por dia com aula (o CORE aceita até um ano). */
+    public ResultadoCache<List<FrequenciaDoAlunoCoreDto>> doAluno(long alunoId, LocalDate inicio, LocalDate fim) {
+        return core.um(RecursoCore.FREQUENCIA, "/alunos/" + alunoId + "/frequencia?inicio=" + inicio + "&fim=" + fim,
+                DO_ALUNO);
     }
 
     private static String filtro(String nome, Long valor) {
