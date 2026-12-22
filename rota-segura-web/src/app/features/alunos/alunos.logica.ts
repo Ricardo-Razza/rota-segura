@@ -40,7 +40,10 @@ export interface Risco {
   motivos: string[];
 }
 
-function frequencia(dias: JornadaDoDia[]): number | null {
+/** O que o risco lê de cada dia: a data e se o aluno esteve na escola. */
+export type DiaDoRisco = Pick<JornadaDoDia, 'data' | 'estado'>;
+
+function frequencia(dias: DiaDoRisco[]): number | null {
   if (dias.length === 0) {
     return null;
   }
@@ -70,7 +73,7 @@ const pct = (n: number) => `${n.toLocaleString('pt-BR')}%`;
  * frequência das últimas 20 aulas contra os limites da LDB, faltas seguidas mais recentes e queda contra as 20
  * aulas anteriores. Hoje (ainda em curso) não conta.
  */
-export function avaliarRisco(historico: JornadaDoDia[], hoje: string, minimo = 75): Risco {
+export function avaliarRisco(historico: DiaDoRisco[], hoje: string, minimo = 75): Risco {
   const encerrados = historico.filter((d) => d.data < hoje);
   let faltasSeguidas = 0;
   for (let i = encerrados.length - 1; i >= 0 && encerrados[i].estado !== 'NA_ESCOLA'; i--) {

@@ -129,6 +129,21 @@ class DominiosDoCoreTest {
 
     /** Se o CORE mudar um conjunto de valores e o OpenAPI for atualizado, este teste aponta o enum a ajustar. */
     @Test
+    void marcaDaFrequenciaDoAlunoBateComAsDuasVariantesDoOpenApi() throws IOException {
+        JsonNode variantes = new ObjectMapper().readTree(Path.of("..", "docs", "core-openapi.json").toFile())
+                .at("/paths/~1v1~1alunos~1{aluno}~1frequencia/get/responses/200/content/application~1json/schema"
+                        + "/properties/data/items/anyOf");
+        List<String> noOpenApi = new ArrayList<>();
+        variantes.forEach(v -> v.at("/properties/marca/enum").forEach(m -> {
+            if (!m.isNull()) {
+                noOpenApi.add(m.asText());
+            }
+        }));
+        List<String> noPainel = Arrays.stream(MarcaFrequenciaCore.values()).map(ValorDoCore::valorNoCore).toList();
+        assertThat(noPainel).containsExactlyInAnyOrderElementsOf(noOpenApi);
+    }
+
+    @Test
     void enumsBatemComOOpenApiDoCore() throws IOException {
         JsonNode schemas = new ObjectMapper().readTree(Path.of("..", "docs", "core-openapi.json").toFile())
                 .path("components").path("schemas");

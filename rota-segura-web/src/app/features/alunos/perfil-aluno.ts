@@ -9,24 +9,38 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin, map } from 'rxjs';
+import { map } from 'rxjs';
 import { carga } from '../../core/api/carga';
 import { CoreApi } from '../../core/api/core-api.service';
-import { JornadaDoDia } from '../../core/api/modelos';
+import { DiaDeFrequencia } from '../../core/api/modelos';
 import { PainelApi } from '../../core/api/painel-api.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { isoLocal, minutos, percentual } from '../../shared/formato';
+import { isoLocal, percentual } from '../../shared/formato';
 import { ChartCard } from '../../shared/ui/chart-card';
 import { Icone } from '../../shared/ui/icone';
 import { KpiCard } from '../../shared/ui/kpi-card';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { JORNADA } from '../../shared/ui/tom';
-import { avaliarRisco, frequenciaMinima, janelasDeHistorico, ultimosDias } from './alunos.logica';
+import { avaliarRisco, DiaDoRisco, frequenciaMinima } from './alunos.logica';
 import { CalendarioHistorico } from './calendario-historico';
 
 /** 90 dias letivos cabem em ~140 dias corridos (fins de semana e feriados). */
 const DIAS_CORRIDOS = 140;
 const DIAS_LETIVOS = 90;
+
+/**
+ * Dias que contam para frequência e risco, como a escola fecha: presença e atraso contam como presença; dia sem aula
+ * e dia ainda não fechado ficam de fora (não viram falta).
+ */
+function diasDoRisco(dias: DiaDeFrequencia[]): DiaDoRisco[] {
+  return dias
+    .filter((d) => d.marca === 'PRESENCA' || d.marca === 'ATRASO' || d.marca === 'FALTA')
+    .map((d): DiaDoRisco => ({
+      data: d.data,
+      estado: d.marca === 'FALTA' ? 'AUSENTE' : 'NA_ESCOLA',
+    }))
+    .sort((a, b) => a.data.localeCompare(b.data));
+}
 
 /** Perfil do aluno (acesso auditado no backend). Foto só pelo link temporário; sem ela, as iniciais. */
 @Component({
@@ -272,12 +286,20 @@ export class PerfilAluno {
   protected readonly historico = carga(
     () => {
       const id = this.alunoId();
-      const janelas = janelasDeHistorico(new Date(), DIAS_CORRIDOS);
-      return forkJoin(janelas.map((j) => this.api.jornadasDoAluno(id, j.inicio, j.fim))).pipe(
-        map((partes) => ultimosDias(partes.flat(), DIAS_LETIVOS)),
+      const hoje = new Date();
+      const inicio = new Date(
+        hoje.getFullYear(),
+        hoje.getMonth(),
+        hoje.getDate() - DIAS_CORRIDOS + 1,
+      );
+      return this.api.frequenciaDoAluno(id, isoLocal(inicio), isoLocal(hoje)).pipe(
+        map((f) => ({
+          dias: diasDoRisco(f.dias).slice(-DIAS_LETIVOS),
+          desatualizado: f.desatualizado,
+        })),
       );
     },
-    { vazio: (d) => d.length === 0, desatualizado: () => false },
+    { vazio: (d) => d.dias.length === 0 },
   );
 
   /** Presença ajustada no calendário: os indicadores do topo (e a etiqueta de hoje) mudam junto. */
@@ -288,7 +310,7 @@ export class PerfilAluno {
     }
   }
 
-  protected readonly dias = computed<JornadaDoDia[]>(() => this.historico.dados() ?? []);
+  protected readonly dias = computed<DiaDoRisco[]>(() => this.historico.dados()?.dias ?? []);
   protected readonly risco = computed(() =>
     this.dias().length
       ? avaliarRisco(
@@ -318,13 +340,11 @@ export class PerfilAluno {
       return null;
     }
     const presentes = d.filter((x) => x.estado === 'NA_ESCOLA').length;
-    const tempos = d.map((x) => x.tempoTrajetoMin).filter((t): t is number => t !== null);
     return {
       frequencia: percentual(Math.round((presentes / d.length) * 1000) / 10),
       faltas: d.length - presentes,
-      trajeto: tempos.length
-        ? minutos(Math.round(tempos.reduce((s, t) => s + t, 0) / tempos.length))
-        : null,
+      // Sem as leituras de embarque e chegada não há tempo de trajeto.
+      trajeto: null,
     };
   });
 }

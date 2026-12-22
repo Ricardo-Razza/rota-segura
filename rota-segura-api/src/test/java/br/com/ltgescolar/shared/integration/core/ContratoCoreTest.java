@@ -14,6 +14,7 @@ import br.com.ltgescolar.presenca.integration.CalendarioEscolarDoCore;
 import br.com.ltgescolar.shared.integration.core.recurso.AlunoCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.DiaCalendarioCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.EscolaCoreDto;
+import br.com.ltgescolar.shared.integration.core.recurso.FrequenciaDoAlunoCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.LeitorCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.PosicaoCoreDto;
 import br.com.ltgescolar.shared.integration.core.recurso.PresencaCoreDto;
@@ -67,7 +68,8 @@ class ContratoCoreTest {
     private static final List<String> ENDPOINTS = List.of("/v1/situacao", "/v1/alunos", "/v1/alunos/{aluno}",
             "/v1/veiculos", "/v1/veiculos/{veiculo}/posicao", "/v1/veiculos/{veiculo}/viagens",
             "/v1/leitores", "/v1/escolas",
-            "/v1/escolas/{escola}/calendario", "/v1/indicadores/dia", "/v1/indicadores/frequencia", "/v1/frequencia");
+            "/v1/escolas/{escola}/calendario", "/v1/indicadores/dia", "/v1/indicadores/frequencia", "/v1/frequencia",
+            "/v1/alunos/{aluno}/frequencia");
 
     /**
      * Onde o OpenAPI do CORE está errado ou incompleto, conferido na homologação em 2026-12-05 (chave
@@ -115,6 +117,9 @@ class ContratoCoreTest {
         raizes.put(EscolaCoreDto.class, SCHEMAS + "EscolaResource");
         raizes.put(DiaCalendarioCoreDto.class, SCHEMAS + "DiaCalendarioResource");
         raizes.put(PresencaCoreDto.class, SCHEMAS + "PresencaResource");
+        // O item é anyOf (dia com marca ou sem aula); a primeira variante tem todos os campos tipados.
+        raizes.put(FrequenciaDoAlunoCoreDto.class, "#/paths/~1v1~1alunos~1{aluno}~1frequencia/get/responses/200/content"
+                + "/application~1json/schema/properties/data/items/anyOf/0");
         raizes.put(PosicaoCoreDto.class, "#" + POSICAO + "/properties/data");
         raizes.put(SituacaoCoreDto.class, "#/paths/~1v1~1situacao/get/responses/200/content/application~1json/schema"
                 + "/properties/data");

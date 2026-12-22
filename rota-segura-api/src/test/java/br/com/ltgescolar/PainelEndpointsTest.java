@@ -258,6 +258,20 @@ class PainelEndpointsTest {
         mvc.perform(get("/api/v1/alunos/101/perfil").with(diretorDa(60))).andExpect(status().isForbidden());
     }
 
+    /** A frequência vem do CORE (porta fechada aqui): escopo e período são conferidos antes, erro no formato do contrato. */
+    @Test
+    void frequenciaDoAlunoConfereEscopoEPeriodoAntesDeIrAoCore() throws Exception {
+        mvc.perform(get("/api/v1/alunos/101/frequencia").param("inicio", DIA).param("fim", DIA).with(diretorDa(60)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/alunos/101/frequencia").param("inicio", DIA).param("fim", "2026-03-01")
+                        .with(diretorDa(50)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro.codigo").value("requisicao_invalida"));
+        mvc.perform(get("/api/v1/alunos/101/frequencia").param("inicio", DIA).param("fim", DIA).with(diretorDa(50)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.erro.codigo").value("fonte_indisponivel"));
+    }
+
     @Test
     void listaDeAlunosNoEscopoEBuscaPorNomeNoCorpo() throws Exception {
         mvc.perform(get("/api/v1/alunos").param("anoLetivo", anoAtual()).with(diretorDa(60)))
